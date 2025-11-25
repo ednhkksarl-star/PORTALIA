@@ -1,0 +1,71 @@
+[
+  {
+    "id": 1,
+    "logo": "/assets/logo_ministere.png",
+    "ministere": "MINISTÈRE DE L'INTÉRIEUR<br>SÉCURITÉ, DÉCENTRALISATION ET<br>AFFAIRES COUTUMIÈRES",
+    "numero": "086/CAB/P/AN/2021",
+    "intro": "Les personnes dont les noms et qualités repris ci-dessous sont désignées pour effectuer une mission officielle à l'extérieur du pays.",
+    "personnes": [
+      {
+        "titre": "Hon.",
+        "nom": "MAFUTA KABONGO Guy",
+        "fonction": "Député national",
+        "role": "Chef de la délégation"
+      },
+      {
+        "titre": "Hon.",
+        "nom": "KAYUMBA SHIKILWE Bernard",
+        "fonction": "Député national",
+        "role": ""
+      },
+      {
+        "titre": "Hon.",
+        "nom": "MASUMBUKO NYENYEZI Solange",
+        "fonction": "Députée nationale",
+        "role": ""
+      }
+    ],
+    "lieu": "Washington (USA)",
+    "objet": "Rencontre entre les parlementaires de la RDC et les politiciens de l'État de Washington.",
+    "duree": "Douze (12) jours",
+    "dateDepart": "23 septembre 2021",
+    "dateRetour": "4 octobre 2021",
+    "frais": "À charge de l'Assemblée nationale",
+    "transport": "Avion",
+    "note": "Les autorités tant civiles, militaires que consulaires sont priées de leur apporter concours en cas de nécessité.",
+    "ville": "Kinshasa",
+    "dateSignature": "17 SEP 2021",
+    "signataire": "MBOSO N'KODIA PWANGA Christophe",
+    "signatureImage": "/assets/signature.png",
+    "footer": "4ème niveau de l'Immeuble du Gouvernement, Sis Boulevard Triomphal site Ex Tembe na Tembe<br>● Kinshasa - Lingwala ● République Démocratique du Congo<br>+243 83 83 94 946 | info@interieur.gouv.cd | www.interieur.gouv.cd"
+  },
+  {
+    "id": 2,
+    "logo": "/assets/logo_ministere.png",
+    "ministere": "MINISTÈRE DE L'INTÉRIEUR<br>SÉCURITÉ, DÉCENTRALISATION ET<br>AFFAIRES COUTUMIÈRES",
+    "numero": "096/CAB/P/AN/2025",
+    "intro": "Les personnes dont les noms et qualités repris ci-dessous sont désignées pour effectuer une mission officielle à l'extérieur du pays.",
+    "personnes": [
+      {
+        "titre": "Hon.",
+        "nom": "MAFUTA KABONGO Guy",
+        "fonction": "Député national",
+        "role": ""
+      }
+    ],
+    "lieu": "Paris (France)",
+    "objet": "Participation à une conférence internationale sur la décentralisation.",
+    "duree": "Cinq (5) jours",
+    "dateDepart": "15 mars 2025",
+    "dateRetour": "20 mars 2025",
+    "frais": "À charge du MISDAC",
+    "transport": "Avion",
+    "note": "Les autorités tant civiles, militaires que consulaires sont priées de leur apporter concours en cas de nécessité.",
+    "ville": "Kinshasa",
+    "dateSignature": "10 MAR 2025",
+    "signataire": "Le Secrétaire Général",
+    "signatureImage": null,
+    "footer": "4ème niveau de l'Immeuble du Gouvernement, Sis Boulevard Triomphal site Ex Tembe na Tembe<br>● Kinshasa - Lingwala ● République Démocratique du Congo<br>+243 83 83 94 946 | info@interieur.gouv.cd | www.interieur.gouv.cd"
+  }
+]
+
