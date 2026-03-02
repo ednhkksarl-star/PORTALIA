@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../services/supabase';
+import { fetchRoles, getRoleByCode, getRoleColor as getRoleColorService } from '../services/roleService';
 
 const Profil = ({ user: initialUser, profile: initialProfile }) => {
   const [profile, setProfile] = useState(initialProfile);
@@ -7,11 +8,16 @@ const Profil = ({ user: initialUser, profile: initialProfile }) => {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState({ type: '', text: '' });
   const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [roles, setRoles] = useState([]);
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',
     newPassword: '',
     confirmPassword: '',
   });
+
+  useEffect(() => {
+    fetchRolesData();
+  }, []);
 
   useEffect(() => {
     if (initialProfile) {
@@ -79,32 +85,24 @@ const Profil = ({ user: initialUser, profile: initialProfile }) => {
     }
   };
 
-  const getRoleLabel = (role) => {
-    const roleLabels = {
-      admin_national: 'Administrateur National',
-      admin_provincial: 'Administrateur Provincial',
-      chef_service: 'Chef de Service',
-      agent_accueil: 'Agent d\'Accueil',
-      agent_courrier: 'Agent Courrier',
-      securite: 'Sécurité',
-      dpo: 'DPO (Protection des Données)',
-      auditeur: 'Auditeur',
-    };
-    return roleLabels[role] || role || 'Utilisateur';
+  const fetchRolesData = async () => {
+    try {
+      const rolesData = await fetchRoles();
+      setRoles(rolesData);
+    } catch (err) {
+      console.error('Error fetching roles:', err);
+    }
   };
 
-  const getRoleColor = (role) => {
-    const roleColors = {
-      admin_national: 'bg-purple-100 text-purple-800',
-      admin_provincial: 'bg-indigo-100 text-indigo-800',
-      chef_service: 'bg-blue-100 text-blue-800',
-      agent_accueil: 'bg-green-100 text-green-800',
-      agent_courrier: 'bg-yellow-100 text-yellow-800',
-      securite: 'bg-red-100 text-red-800',
-      dpo: 'bg-teal-100 text-teal-800',
-      auditeur: 'bg-orange-100 text-orange-800',
-    };
-    return roleColors[role] || 'bg-gray-100 text-gray-800';
+  const getRoleLabel = (roleCode) => {
+    if (!roleCode) return 'Utilisateur';
+    const role = roles.find(r => r.code === roleCode);
+    return role ? role.name : roleCode;
+  };
+
+  const getRoleColor = (roleCode) => {
+    // Utiliser le service dynamique avec le cache des rôles
+    return getRoleColorService(roleCode, roles);
   };
 
   const handlePasswordChange = (e) => {

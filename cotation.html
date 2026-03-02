@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cotation - TriGest - Système de Gestion Administrative</title>
+    <style>
+        /* Force l'affichage des couleurs pour tous les navigateurs */
+        html {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+            color-adjust: exact;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        @page {
+            size: A4;
+            margin: 0;
+        }
+
+        body {
+            font-family: 'Arial', 'Helvetica', sans-serif;
+            color: #333;
+            background: #f5f5f5;
+            padding: 20px;
+            line-height: 1.6;
+        }
+
+        .invoice-container {
+            max-width: 210mm;
+            margin: 0 auto;
+            background: white;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+        }
+
+        /* En-tête - même technique que parties (grid) */
+        .header {
+            display: grid;
+            grid-template-columns: 200px 1fr;
+            gap: 30px;
+            margin-bottom: 40px;
+            padding-bottom: 20px;
+            border-bottom: 3px solid #00A896;
+            align-items: start;
+        }
+
+        .logo-section {
+            width: 200px;
+        }
+
+        .logo-section img {
+            max-width: 200px;
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        .invoice-info {
+            text-align: right;
+            align-self: start;
+        }
+
+        .invoice-info h1 {
+            color: #00A896;
+            font-size: 32px;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .invoice-number {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .invoice-date {
+            font-size: 14px;
+            color: #666;
+        }
+
+        /* Client et Fournisseur */
+        .parties {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+            margin-bottom: 40px;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 8px;
+        }
+
+        .party {
+            flex: 1;
+        }
+
+        .party h3 {
+            color: #00A896;
+            font-size: 16px;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            border-bottom: 2px solid #00A896;
+            padding-bottom: 8px;
+        }
+
+        .party p {
+            margin: 5px 0;
+            font-size: 14px;
+            color: #555;
+        }
+
+        .party strong {
+            color: #333;
+        }
+
+        /* Tableau des articles */
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .items-table thead {
+            background: linear-gradient(135deg, #00A896 0%, #028174 100%);
+            color: white;
+        }
+
+        .items-table th {
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 12px;
+            letter-spacing: 1px;
+        }
+
+        .items-table td {
+            padding: 15px;
+            border-bottom: 1px solid #e0e0e0;
+            font-size: 14px;
+        }
+
+        .items-table tbody tr:hover {
+            background: #f9f9f9;
+        }
+
+        .items-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .item-description {
+            color: #333;
+            font-weight: 500;
+        }
+
+        .item-details {
+            color: #666;
+            font-size: 12px;
+            margin-top: 5px;
+            font-style: italic;
+        }
+
+        .text-right {
+            text-align: right;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        /* Totaux */
+        .totals {
+            margin-left: auto;
+            width: 400px;
+            margin-bottom: 30px;
+        }
+
+        .totals-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .totals-table td {
+            padding: 12px 15px;
+            border: 1px solid #e0e0e0;
+            font-size: 14px;
+        }
+
+        .totals-table td:first-child {
+            background: #f9f9f9;
+            font-weight: 600;
+            text-align: right;
+            color: #555;
+        }
+
+        .totals-table td:last-child {
+            text-align: right;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .subtotal-row td {
+            background: #f0f0f0;
+        }
+
+        .total-row {
+            background: linear-gradient(135deg, #00A896 0%, #028174 100%) !important;
+            color: white !important;
+        }
+
+        .total-row td {
+            border: none;
+            font-size: 18px;
+            font-weight: bold;
+            padding: 18px 15px;
+        }
+
+        /* Conditions et Notes */
+        .notes-section {
+            margin-top: 40px;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 8px;
+            border-left: 4px solid #00A896;
+        }
+
+        .notes-section h3 {
+            color: #00A896;
+            font-size: 16px;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+        }
+
+        .notes-section ul {
+            margin-left: 20px;
+            color: #555;
+            font-size: 13px;
+        }
+
+        .notes-section li {
+            margin: 8px 0;
+        }
+
+        .payment-terms {
+            margin-top: 20px;
+            padding: 15px;
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            border-radius: 4px;
+        }
+
+        .payment-terms h4 {
+            color: #856404;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .payment-terms p {
+            color: #856404;
+            font-size: 13px;
+            margin: 5px 0;
+        }
+
+        /* Pied de page */
+        .footer {
+            margin-top: 60px;
+            padding-top: 20px;
+            border-top: 2px solid #e0e0e0;
+            text-align: center;
+            font-size: 11px;
+            color: #666;
+        }
+
+        .footer-company {
+            font-weight: bold;
+            color: #00A896;
+            font-size: 13px;
+            margin-bottom: 10px;
+        }
+
+        .footer-details {
+            line-height: 1.8;
+            margin: 10px 0;
+        }
+
+        .footer-details span {
+            display: inline-block;
+            margin: 0 10px;
+        }
+
+        .footer-contact {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .signature-section {
+            margin-top: 60px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 40px;
+        }
+
+        .signature-box {
+            text-align: center;
+        }
+
+        .signature-line {
+            border-top: 2px solid #333;
+            width: 250px;
+            margin: 60px auto 10px;
+        }
+
+        .signature-label {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+        }
+
+        /* Badge */
+        .badge {
+            display: inline-block;
+            background: #00A896;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: bold;
+            text-transform: uppercase;
+            margin-left: 10px;
+        }
+
+        @media print {
+            /* Force l'affichage des couleurs de fond à l'impression */
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
+
+            body {
+                background: white !important;
+                padding: 0;
+                margin: 0;
+            }
+
+            .invoice-container {
+                box-shadow: none !important;
+                padding: 30px !important;
+                max-width: 210mm !important;
+                margin: 0 auto !important;
+            }
+
+            /* Préserver toutes les couleurs et la disposition avec grid (comme parties) */
+            .header {
+                display: grid !important;
+                grid-template-columns: 200px 1fr !important;
+                gap: 30px !important;
+                margin-bottom: 40px !important;
+                padding-bottom: 20px !important;
+                border-bottom: 3px solid #00A896 !important;
+                align-items: start !important;
+            }
+
+            .logo-section {
+                width: 200px !important;
+                display: block !important;
+            }
+
+            .logo-section img {
+                max-width: 200px !important;
+                width: 100% !important;
+                height: auto !important;
+                display: block !important;
+            }
+
+            .invoice-info {
+                text-align: right !important;
+                align-self: start !important;
+                display: block !important;
+            }
+
+            .invoice-info h1 {
+                color: #00A896 !important;
+                font-size: 32px !important;
+                margin-bottom: 10px !important;
+            }
+
+            .invoice-number, .invoice-date {
+                font-size: 14px !important;
+            }
+
+            .invoice-info h1 {
+                color: #00A896 !important;
+            }
+
+            .parties {
+                display: grid !important;
+                grid-template-columns: 1fr 1fr !important;
+                gap: 40px !important;
+                margin-bottom: 40px !important;
+                padding: 20px !important;
+                background: #f9f9f9 !important;
+                border-radius: 8px !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .party {
+                flex: 1 !important;
+            }
+
+            .party h3 {
+                color: #00A896 !important;
+                border-bottom: 2px solid #00A896 !important;
+            }
+
+            .items-table thead {
+                background: linear-gradient(135deg, #00A896 0%, #028174 100%) !important;
+                color: white !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .items-table thead th {
+                background: transparent !important;
+                color: white !important;
+            }
+
+            .badge {
+                background: #00A896 !important;
+                color: white !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .badge[style*="background: #e74c3c"] {
+                background: #e74c3c !important;
+                color: white !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .totals-table .total-row {
+                background: linear-gradient(135deg, #00A896 0%, #028174 100%) !important;
+                color: white !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .totals-table .total-row td {
+                background: transparent !important;
+                color: white !important;
+                border: none !important;
+            }
+
+            .subtotal-row td {
+                background: #f0f0f0 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .notes-section {
+                background: #f9f9f9 !important;
+                border-left: 4px solid #00A896 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .notes-section h3 {
+                color: #00A896 !important;
+            }
+
+            .payment-terms {
+                background: #fff3cd !important;
+                border-left: 4px solid #ffc107 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .payment-terms h4 {
+                color: #856404 !important;
+            }
+
+            .payment-terms p {
+                color: #856404 !important;
+            }
+
+            .footer {
+                border-top: 2px solid #e0e0e0 !important;
+            }
+
+            .footer-company {
+                color: #00A896 !important;
+            }
+
+            .signature-line {
+                border-top: 2px solid #333 !important;
+            }
+
+            /* Éviter les coupures dans les éléments importants */
+            .parties, .items-table, .totals {
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+
+            .items-table tbody tr {
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+
+            /* Préserver la taille et espacements des tableaux */
+            .items-table {
+                width: 100% !important;
+                border-collapse: collapse !important;
+                margin-bottom: 30px !important;
+            }
+
+            .items-table th {
+                padding: 15px !important;
+                font-size: 12px !important;
+            }
+
+            .items-table td {
+                padding: 15px !important;
+                font-size: 14px !important;
+            }
+
+            .totals {
+                margin-left: auto !important;
+                width: 400px !important;
+                margin-bottom: 30px !important;
+            }
+
+            .totals-table {
+                width: 100% !important;
+                border-collapse: collapse !important;
+            }
+
+            .totals-table td {
+                padding: 12px 15px !important;
+                font-size: 14px !important;
+            }
+
+            .totals-table .total-row td {
+                font-size: 18px !important;
+                padding: 18px 15px !important;
+            }
+
+            /* Préserver les espacements */
+            .notes-section {
+                margin-top: 40px !important;
+                padding: 20px !important;
+            }
+
+            .payment-terms {
+                margin-top: 20px !important;
+                padding: 15px !important;
+            }
+
+            .signature-section {
+                margin-top: 60px !important;
+                display: grid !important;
+                grid-template-columns: 1fr 1fr !important;
+                gap: 40px !important;
+            }
+
+            /* Marges pour l'impression - Masquer l'URL et les en-têtes du navigateur */
+            @page {
+                size: A4 !important;
+                margin: 1.5cm !important;
+                /* Supprimer les en-têtes et pieds de page automatiques */
+                @top-center {
+                    content: "";
+                }
+                @bottom-center {
+                    content: "";
+                }
+                @top-left {
+                    content: "";
+                }
+                @top-right {
+                    content: "";
+                }
+                @bottom-left {
+                    content: "";
+                }
+                @bottom-right {
+                    content: "";
+                }
+            }
+
+            .no-print {
+                display: none;
+            }
+        }
+
+        /* Note d'impression - visible uniquement à l'écran */
+        .print-notice {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px;
+            text-align: center;
+            color: #856404;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .print-notice strong {
+            color: #856404;
+        }
+
+        @media print {
+            .print-notice {
+                display: none !important;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                grid-template-columns: 1fr !important;
+                gap: 20px !important;
+            }
+
+            .logo-section {
+                width: 100% !important;
+                max-width: 200px !important;
+            }
+
+            .invoice-info {
+                text-align: left !important;
+            }
+
+            .parties {
+                grid-template-columns: 1fr;
+            }
+            .totals {
+                width: 100%;
+            }
+            .signature-section {
+                grid-template-columns: 1fr;
+            }
+
+            .footer-details span {
+                display: block;
+                margin: 5px 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Note d'impression (masquée à l'impression) -->
+    <div class="print-notice">
+        💡 <strong>Pour imprimer en PDF :</strong> Appuyez sur Ctrl+P, puis <strong>DÉCOCHEZ</strong> "En-têtes et pieds de page" pour masquer l'URL du fichier.
+    </div>
+
+    <div class="invoice-container">
+        <!-- En-tête -->
+        <div class="header">
+            <div class="logo-section">
+                <img src="assets/logo_big.jpg" alt="BiG SARLU Logo" onerror="this.style.display='none'">
+            </div>
+            <div class="invoice-info">
+                <h1>Cotation</h1>
+                <div class="invoice-number">
+                    <strong>N° COT-TRIGEST-2025-001</strong>
+                </div>
+                <div class="invoice-date">
+                    Date : <span id="current-date"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Partie Client et Fournisseur -->
+        <div class="parties">
+            <div class="party">
+                <h3>Fournisseur</h3>
+                <p><strong>BiG SARLU</strong></p>
+                <p>326, Avenue Prince de Liège</p>
+                <p>Quartier Haut Commandement</p>
+                <p>Commune de la Gombe</p>
+                <p>Kinshasa, RD Congo</p>
+                <p style="margin-top: 15px;">
+                    <strong>RCCM :</strong> RCCCM/23-B-00128
+                </p>
+                <p><strong>NIF :</strong> A2420596P</p>
+                <p><strong>ID.NAT :</strong> 01-H5300-N26259A</p>
+            </div>
+            <div class="party">
+                <h3>Client</h3>
+                <p><strong>Ministère de l'Intérieur, Sécurité,</strong></p>
+                <p><strong>Décentralisation et Affaires Coutumières</strong></p>
+                <p style="margin-top: 10px;">République Démocratique du Congo</p>
+                <p>Kinshasa, RD Congo</p>
+            </div>
+        </div>
+
+        <!-- Tableau des articles -->
+        <table class="items-table">
+            <thead>
+                <tr>
+                    <th style="width: 5%;">#</th>
+                    <th style="width: 50%;">Description</th>
+                    <th style="width: 15%;" class="text-center">Quantité</th>
+                    <th style="width: 15%;" class="text-right">Prix Unitaire</th>
+                    <th style="width: 15%;" class="text-right">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Article 1 : Acquisition -->
+                <tr>
+                    <td class="text-center">1</td>
+                    <td>
+                        <div class="item-description">
+                            Acquisition et Développement de l'Application TriGest
+                            <span class="badge">ONE-TIME</span>
+                        </div>
+                        <div class="item-details">
+                            Système complet de gestion administrative incluant :<br>
+                            • Architecture serverless sécurisée (React + Node.js + Supabase)<br>
+                            • Module de gestion des audiences avec QR codes<br>
+                            • Module de gestion des visiteurs<br>
+                            • Tableau de bord et statistiques en temps réel<br>
+                            • Applications PWA (Progressive Web Apps) pour smartphones<br>
+                            • Système d'authentification multi-facteurs (JWT + Supabase Auth)<br>
+                            • Row Level Security (RLS) pour protection des données<br>
+                            • Export PDF/Excel des données<br>
+                            • Interface responsive et moderne<br>
+                            • Documentation technique complète<br>
+                            • Code source complet et propriété intellectuelle<br>
+                            • Tests et validation de sécurité
+                        </div>
+                    </td>
+                    <td class="text-center">1</td>
+                    <td class="text-right">23,800.00 USD</td>
+                    <td class="text-right"><strong>23,800.00 USD</strong></td>
+                </tr>
+
+                <!-- Article 2 : Formation -->
+                <tr>
+                    <td class="text-center">2</td>
+                    <td>
+                        <div class="item-description">
+                            Formation des Agents et Utilisateurs
+                            <span class="badge">ONE-TIME</span>
+                        </div>
+                        <div class="item-details">
+                            Programme de formation complet incluant :<br>
+                            • Formation des administrateurs (Admin National, Admin Provincial)<br>
+                            • Formation des hôtes (VPM, Cabinet VPM, Conseillers)<br>
+                            • Formation du service protocole (agents d'accueil)<br>
+                            • Formation aux fonctionnalités avancées<br>
+                            • Formation à la sécurité et bonnes pratiques<br>
+                            • Documentation utilisateur en français<br>
+                            • Sessions de formation sur site (minimum 20 heures)<br>
+                            • Support post-formation (30 jours)<br>
+                            • Matériel pédagogique et guides d'utilisation<br>
+                            • Certification de formation pour chaque participant
+                        </div>
+                    </td>
+                    <td class="text-center">1</td>
+                    <td class="text-right">8,100.00 USD</td>
+                    <td class="text-right"><strong>8,100.00 USD</strong></td>
+                </tr>
+
+                <!-- Article 3 : Abonnement Mensuel -->
+                <tr>
+                    <td class="text-center">3</td>
+                    <td>
+                        <div class="item-description">
+                            Abonnement Mensuel - Maintenance et Hébergement
+                            <span class="badge" style="background: #e74c3c;">RECURRENT</span>
+                        </div>
+                        <div class="item-details">
+                            Services inclus dans l'abonnement mensuel :<br>
+                            • Hébergement haute performance sur Vercel (CDN global, 100+ datacenters)<br>
+                            • Base de données Supabase (PostgreSQL) avec sauvegardes automatiques quotidiennes<br>
+                            • Mises à jour de sécurité régulières (correctifs, patches)<br>
+                            • Mises à jour fonctionnelles et améliorations<br>
+                            • Monitoring 24/7 et alertes proactives<br>
+                            • Support technique prioritaire (réponse sous 4 heures en heures ouvrables)<br>
+                            • Gestion des incidents et résolution des problèmes<br>
+                            • Sauvegardes automatiques et restauration point-in-time<br>
+                            • Protection DDoS et firewall<br>
+                            • Certificats SSL/TLS renouvelés automatiquement<br>
+                            • Scalabilité automatique selon la charge<br>
+                            • Rapports mensuels de performance et disponibilité<br>
+                            • Support pour intégrations futures (APIs tierces, systèmes existants)
+                        </div>
+                    </td>
+                    <td class="text-center">1</td>
+                    <td class="text-right">2,300.00 USD</td>
+                    <td class="text-right"><strong>2,300.00 USD</strong></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Totaux -->
+        <div class="totals">
+            <table class="totals-table">
+                <tr class="subtotal-row">
+                    <td>Coût d'acquisition (One-Time)</td>
+                    <td class="text-right">31,900.00 USD</td>
+                </tr>
+                <tr>
+                    <td>&nbsp;&nbsp;&nbsp;• Application TriGest</td>
+                    <td class="text-right">23,800.00 USD</td>
+                </tr>
+                <tr>
+                    <td>&nbsp;&nbsp;&nbsp;• Formation des agents</td>
+                    <td class="text-right">8,100.00 USD</td>
+                </tr>
+                <tr>
+                    <td style="padding-top: 20px;">Abonnement mensuel (Recurrent)</td>
+                    <td class="text-right" style="padding-top: 20px;">2,300.00 USD</td>
+                </tr>
+                <tr class="total-row">
+                    <td>TOTAL INITIAL (One-Time)</td>
+                    <td class="text-right">31,900.00 USD</td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- Notes et Conditions -->
+        <div class="notes-section">
+            <h3>Notes et Conditions Générales</h3>
+            <ul>
+                <li><strong>Paiement One-Time :</strong> Le montant total de 31,900.00 USD (acquisition + formation) est payable en totalité avant la livraison. Le paiement complet est requis pour déclencher le déploiement de l'application.</li>
+                <li><strong>Abonnement Mensuel :</strong> L'abonnement de 2,300.00 USD/mois débute après la livraison et la formation. Paiement mensuel anticipé par virement bancaire ou chèque.</li>
+                <li><strong>Durée du Contrat :</strong> Engagement minimum de 12 mois pour l'abonnement mensuel. Renouvelable par tacite reconduction par périodes de 12 mois.</li>
+                <li><strong>Délai de Livraison :</strong> Application livrée et déployée dans un délai de <strong>24 heures</strong> après la signature du contrat et la réception du paiement complet (31,900.00 USD).</li>
+                <li><strong>Garantie :</strong> Garantie de conformité aux spécifications techniques pendant 12 mois. Correction gratuite de tout bug majeur pendant cette période.</li>
+                <li><strong>Support :</strong> Support technique inclus dans l'abonnement mensuel (réponse sous 4 heures en heures ouvrables, 8h-18h, du lundi au vendredi).</li>
+                <li><strong>Propriété Intellectuelle :</strong> Le code source et tous les droits de propriété intellectuelle sont transférés au client après paiement complet du coût d'acquisition.</li>
+                <li><strong>Confidentialité :</strong> Toutes les données sont protégées conformément aux standards internationaux de sécurité. Aucune donnée n'est partagée avec des tiers.</li>
+                <li><strong>Modifications :</strong> Toute modification ou évolution supplémentaire non prévue dans cette cotation fera l'objet d'une cotation séparée.</li>
+                <li><strong>Juridiction :</strong> Ce contrat est soumis aux lois de la République Démocratique du Congo. Tout litige sera soumis aux tribunaux compétents de Kinshasa.</li>
+            </ul>
+        </div>
+
+        <!-- Conditions de Paiement -->
+        <div class="payment-terms">
+            <h4>💰 Conditions de Paiement</h4>
+            <p><strong>Paiement Unique (One-Time) :</strong> 31,900.00 USD (acquisition + formation) - Paiement complet requis avant livraison</p>
+            <p><strong>Délai :</strong> Livraison et déploiement dans les <strong>24 heures</strong> suivant la réception du paiement complet</p>
+            <p><strong>Abonnement Mensuel :</strong> 2,300.00 USD/mois, payable le 1er de chaque mois, à compter du mois suivant la mise en service</p>
+            <p style="margin-top: 10px;"><strong>Mode de Paiement :</strong> Virement bancaire international (SWIFT) ou chèque de banque. Tous les frais bancaires sont à la charge du client.</p>
+        </div>
+
+        <!-- Section Signatures -->
+        <div class="signature-section">
+            <div class="signature-box">
+                <div class="signature-line"></div>
+                <div class="signature-label">Pour BiG SARLU</div>
+            </div>
+            <div class="signature-box">
+                <div class="signature-line"></div>
+                <div class="signature-label">Pour le Ministère</div>
+            </div>
+        </div>
+
+        <!-- Pied de page -->
+        <div class="footer">
+            <div class="footer-company">BiG SARLU</div>
+            <div class="footer-details">
+                <span><strong>RCCM :</strong> RCCCM/23-B-00128</span>
+                <span><strong>NIF :</strong> A2420596P</span>
+                <span><strong>ID.NAT :</strong> 01-H5300-N26259A</span>
+            </div>
+            <div class="footer-details">
+                326, Avenue Prince de Liège, Quartier Haut Commandement<br>
+                Commune de la Gombe, Kinshasa, RD Congo
+            </div>
+            <div class="footer-contact">
+                <strong>Téléphone :</strong> +243 812 729 990 / +243 859 114 113<br>
+                <strong>Email :</strong> bigholding.rdc@gmail.com
+            </div>
+            <div style="margin-top: 15px; font-size: 10px; color: #999;">
+                Cette cotation est valable 60 jours à compter de la date d'émission. Tous les prix sont en USD (Dollars américains) et ne comprennent pas les taxes applicables.
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Afficher la date actuelle
+        document.getElementById('current-date').textContent = new Date().toLocaleDateString('fr-FR', {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+        });
+    </script>
+</body>
+</html>
+

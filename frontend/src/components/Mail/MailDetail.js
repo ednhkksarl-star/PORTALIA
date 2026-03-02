@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { isAdminRoleSync, isChefServiceRole, isAgentCourrierRole, fetchRoles } from '../../services/roleService';
 import { supabase } from '../../services/supabase';
+import ErrorModal from '../Common/ErrorModal';
 
 const MailDetail = ({ mail, profile, onClose, onUpdate }) => {
     const [loading, setLoading] = useState(false);
@@ -8,9 +10,12 @@ const MailDetail = ({ mail, profile, onClose, onUpdate }) => {
     const [processingNotes, setProcessingNotes] = useState(mail?.processing_notes || '');
     const [entities, setEntities] = useState([]);
     const [assignedEntity, setAssignedEntity] = useState(mail?.service_concerné_id || '');
+    const [rolesCache, setRolesCache] = useState([]);
 
     useEffect(() => {
         fetchEntities();
+        // Charger les rôles pour les vérifications
+        fetchRoles().then(setRolesCache).catch(console.error);
     }, []);
 
     const fetchEntities = async () => {
@@ -100,9 +105,8 @@ const MailDetail = ({ mail, profile, onClose, onUpdate }) => {
     };
 
     // Vérifier si l'utilisateur peut modifier le statut
-    const canModifyStatus = profile?.role === 'admin_national' || 
-                           profile?.role === 'chef_service' || 
-                           profile?.role === 'agent_courrier';
+    const canModifyStatus = isAdminRoleSync(profile?.role, rolesCache) || 
+                           (profile?.role && rolesCache.find(r => r.code === profile.role && (r.code.includes('chef') || r.code.includes('courrier'))));
 
     return (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
@@ -118,11 +122,14 @@ const MailDetail = ({ mail, profile, onClose, onUpdate }) => {
                         </button>
                     </div>
 
-                    {error && (
-                        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-                            {error}
-                        </div>
-                    )}
+                    <ErrorModal
+                        isOpen={!!error}
+                        title="Erreur"
+                        message={error}
+                        type="error"
+                        onClose={() => setError('')}
+                        buttonText="Fermer"
+                    />
 
                     {mail && (
                         <div className="space-y-6">

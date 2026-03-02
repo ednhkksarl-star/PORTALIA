@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../services/supabase';
+import ErrorModal from '../Common/ErrorModal';
 
 const MissionForm = ({ onClose, mission }) => {
     const getCurrentDate = () => {
@@ -20,6 +21,7 @@ const MissionForm = ({ onClose, mission }) => {
         classification: 'public',
         risk_level: 'low',
         budget_estimated: '',
+        budget_currency: 'CDF',
         // Détails administratifs
         mission_fees: 'À charge du MISDAC',
         transport_means: 'Véhicule de service',
@@ -44,6 +46,7 @@ const MissionForm = ({ onClose, mission }) => {
                 classification: mission.classification || 'public',
                 risk_level: mission.risk_level || 'low',
                 budget_estimated: mission.budget_estimated || '',
+                budget_currency: mission.budget_currency || 'CDF',
                 mission_fees: meta.mission_fees || 'À charge du MISDAC',
                 transport_means: meta.transport_means || 'Véhicule de service',
                 signature_location: meta.signature_location || 'Kinshasa',
@@ -95,6 +98,7 @@ const MissionForm = ({ onClose, mission }) => {
                 classification: formData.classification,
                 risk_level: formData.risk_level,
                 budget_estimated: formData.budget_estimated,
+                budget_currency: formData.budget_currency || 'CDF',
                 metadata: {
                     reference_number: formData.reference_number,
                     designated_persons: formData.designated_persons,
@@ -136,12 +140,14 @@ const MissionForm = ({ onClose, mission }) => {
                     <i className="fas fa-times text-xl"></i>
                 </button>
             </div>
-            {error && (
-                <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-                    <i className="fas fa-exclamation-triangle mr-2"></i>
-                    {error}
-                </div>
-            )}
+            <ErrorModal
+                isOpen={!!error}
+                title="Erreur"
+                message={error}
+                type="error"
+                onClose={() => setError('')}
+                buttonText="Fermer"
+            />
             <form onSubmit={handleSubmit}>
                 {/* SECTION 1: RÉFÉRENCE */}
                 <div className="bg-blue-50 p-4 rounded-lg mb-6">
@@ -331,7 +337,8 @@ const MissionForm = ({ onClose, mission }) => {
                             </select>
                         </div>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {/* Classification et Niveau de risque */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                         <div>
                             <label className="block text-sm font-medium text-gray-700 mb-1">Classification</label>
                             <select
@@ -358,16 +365,28 @@ const MissionForm = ({ onClose, mission }) => {
                                 <option value="high">Élevé</option>
                             </select>
                         </div>
-                        <div>
-                            <label className="block text-sm font-medium text-gray-700 mb-1">Budget (FC)</label>
+                    </div>
+                    {/* Budget Estimé - Ligne séparée */}
+                    <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Budget Estimé</label>
+                        <div className="flex gap-2">
                             <input
                                 type="number"
                                 name="budget_estimated"
                                 placeholder="Ex: 55000"
-                                className="w-full p-2 border border-gray-300 rounded focus:ring-primary focus:border-primary"
+                                className="flex-1 p-2 border border-gray-300 rounded focus:ring-primary focus:border-primary"
                                 value={formData.budget_estimated}
                                 onChange={handleChange}
                             />
+                            <select
+                                name="budget_currency"
+                                className="w-24 p-2 border border-gray-300 rounded focus:ring-primary focus:border-primary"
+                                value={formData.budget_currency}
+                                onChange={handleChange}
+                            >
+                                <option value="CDF">CDF</option>
+                                <option value="USD">USD</option>
+                            </select>
                         </div>
                     </div>
                 </div>

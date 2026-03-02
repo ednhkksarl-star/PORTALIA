@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../services/supabase';
+import { getDefaultSectionForRole } from '../hooks/useRoleRedirect';
 import logo from '../assets/logo-kinshasa.png';
+import ErrorModal from './Common/ErrorModal';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -10,6 +12,7 @@ const Login = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -25,10 +28,31 @@ const Login = () => {
       if (error) throw error;
 
       if (data.user) {
-        navigate('/');
+        // Récupérer le profil pour déterminer la redirection
+        const { data: profileData } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', data.user.id)
+          .single();
+
+        // Vérifier s'il y a une redirection demandée (depuis state ou URL)
+        const from = location.state?.from?.pathname;
+        
+        if (from && from !== '/login') {
+          navigate(from, { replace: true });
+        } else {
+          // Rediriger vers le dashboard avec la section par défaut selon le rôle
+          const defaultSection = getDefaultSectionForRole(profileData?.role);
+          navigate('/', { replace: true, state: { defaultSection } });
+        }
       }
     } catch (err) {
-      setError('Erreur de connexion : ' + err.message);
+        const msg = err.message || '';
+        if (msg.includes('Invalid login credentials') || msg.includes('invalid_credentials')) {
+          setError('Email ou mot de passe incorrect. Vérifiez vos identifiants.');
+        } else {
+          setError('Erreur de connexion : ' + err.message);
+        }
       setPassword('');
     } finally {
       setLoading(false);
@@ -43,49 +67,58 @@ const Login = () => {
         </div>
 
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-text mb-2">CorviaX</h1>
-          <p className="text-text-light text-sm mb-6">
-            Système de Gestion Administrative
-            <br />
-            Ministère de l'Intérieur, Sécurité, Décentralisation et Affaires Coutumières - RD Congo
+          <h1 className="text-3xl font-bold text-text mb-2">PORTALIA</h1>
+          <p className="text-text-light text-sm mb-4">
+            Gestion d'accès du Cabinet
+          </p>
+          <p className="text-xs text-text-light opacity-75">
+            Portail de gestion des accès et des audiences pour les cabinets ministériels
           </p>
         </div>
 
         <form onSubmit={handleSubmit}>
           <div className="mb-4">
-            <label className="block text-sm font-medium text-text mb-2">
+            <label htmlFor="login-email" className="block text-sm font-medium text-text mb-2">
               <i className="fas fa-envelope mr-1"></i> Email
             </label>
             <input
+              id="login-email"
+              name="email"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
               placeholder="Entrez votre email"
               className="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all"
+              autoComplete="email"
               autoFocus
             />
           </div>
 
           <div className="mb-6">
-            <label className="block text-sm font-medium text-text mb-2">
+            <label htmlFor="login-password" className="block text-sm font-medium text-text mb-2">
               <i className="fas fa-lock mr-1"></i> Mot de passe
             </label>
             <div className="relative">
               <input
+                id="login-password"
+                name="password"
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 placeholder="Entrez votre mot de passe"
                 className="w-full px-4 py-3 pr-12 border-2 border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all"
+                autoComplete="current-password"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 hover:text-primary transition-colors"
+                className="absolute right-2 top-1/2 transform -translate-y-1/2 p-2 text-gray-600 hover:text-primary hover:bg-gray-100 rounded min-w-[2.5rem] flex items-center justify-center"
+                aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                title={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
               >
-                <i className={`fas ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`}></i>
+                <i className={`fas ${showPassword ? 'fa-eye-slash' : 'fa-eye'} text-lg`} aria-hidden></i>
               </button>
             </div>
           </div>
@@ -107,18 +140,20 @@ const Login = () => {
           </button>
         </form>
 
-        {error && (
-          <div className="mt-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded-lg text-sm animate-slide-down">
-            <i className="fas fa-exclamation-circle mr-2"></i>
-            {error}
-          </div>
-        )}
+        <ErrorModal
+          isOpen={!!error}
+          title="Erreur de connexion"
+          message={error}
+          type="error"
+          onClose={() => setError('')}
+          buttonText="Fermer"
+        />
 
         <div className="mt-8 text-center text-text-light">
           <p className="text-xs text-text-light mt-4">
             <i className="fas fa-shield-alt mr-2"></i>Accès sécurisé et crypté
           </p>
-          <p className="text-xs text-text-light mt-2">© 2025 MISDAC - RD Congo - Tous droits réservés</p>
+          <p className="text-xs text-text-light mt-2">© 2025 PORTALIA - Gestion d'accès du Cabinet - Tous droits réservés</p>
         </div>
       </div>
     </div>

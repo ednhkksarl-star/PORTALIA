@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../services/supabase';
 import VisitorDetail from '../Visitors/VisitorDetail';
-import MailDetail from '../Mail/MailDetail';
+import { isAdminRoleSync, fetchRoles, canSeeAllData, belongsToUser, audienceBelongsToUser } from '../../services/roleService';
 
-const Search = () => {
-  const [searchType, setSearchType] = useState('visitors'); // visitors, mail, missions
+const Search = ({ profile }) => {
+  const [searchType, setSearchType] = useState('visitors'); // visitors, audiences
   const [searchTerm, setSearchTerm] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -14,6 +14,9 @@ const Search = () => {
   const [sortOrder, setSortOrder] = useState('desc');
   const [selectedItem, setSelectedItem] = useState(null);
   const [showDetail, setShowDetail] = useState(false);
+  const [rolesCache, setRolesCache] = useState([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage] = useState(6);
 
   // Filtres avancés
   const [filters, setFilters] = useState({
@@ -27,20 +30,16 @@ const Search = () => {
     checkInTo: '',
     checkOutFrom: '',
     checkOutTo: '',
-    // Filtres spécifiques courriers
-    type: '',
-    classification: '',
-    // Filtres spécifiques missions
-    riskLevel: '',
-    startDateFrom: '',
-    startDateTo: '',
-    endDateFrom: '',
-    endDateTo: '',
+    // Filtres spécifiques audiences
+    scheduledDateFrom: '',
+    scheduledDateTo: '',
+    hostId: '',
   });
 
   const [entities, setEntities] = useState([]);
 
   useEffect(() => {
+    fetchRoles().then(setRolesCache).catch(console.error);
     fetchEntities();
     loadAllResults();
   }, []);
@@ -64,8 +63,12 @@ const Search = () => {
   const loadAllResults = async () => {
     setLoading(true);
     setMessage({ type: '', text: '' });
+    setCurrentPage(1);
 
     try {
+      // Vérifier si l'utilisateur peut voir toutes les données
+      const canSeeAll = canSeeAllData(profile, rolesCache);
+
       let query;
 
       if (searchType === 'visitors') {
@@ -73,28 +76,35 @@ const Search = () => {
           .from('visitors')
           .select('*')
           .order(sortBy, { ascending: sortOrder === 'asc' })
-          .limit(100);
-      } else if (searchType === 'mail') {
+          .limit(1000); // Augmenter pour avoir plus de données à filtrer
+      } else if (searchType === 'audiences') {
         query = supabase
-          .from('mail_entries')
-          .select('*')
+          .from('audience_requests')
+          .select('*, host:host_id(full_name, email), service:service_id(name)')
           .order(sortBy, { ascending: sortOrder === 'asc' })
-          .limit(100);
-      } else if (searchType === 'missions') {
-        query = supabase
-          .from('missions')
-          .select('*, agent:agent_id(full_name, email)')
-          .order(sortBy, { ascending: sortOrder === 'asc' })
-          .limit(100);
+          .limit(1000);
+        
+        // Ne pas filtrer dans SQL pour les audiences, on filtrera côté client
+        // Cela permet de gérer les audiences liées via service_id ou service_name
       }
 
       const { data, error } = await query;
       if (error) throw error;
 
-      setResults(data || []);
+      // Filtrer côté client avec la logique complète pour les visiteurs et audiences
+      let filteredData = data || [];
+      if (!canSeeAll && profile) {
+        if (searchType === 'visitors') {
+          filteredData = filteredData.filter(visitor => belongsToUser(visitor, profile, rolesCache));
+        } else if (searchType === 'audiences') {
+          filteredData = filteredData.filter(audience => audienceBelongsToUser(audience, profile, rolesCache));
+        }
+      }
+
+      setResults(filteredData);
       setMessage({ 
         type: 'success', 
-        text: `${data?.length || 0} ${searchType === 'visitors' ? 'visiteur(s)' : searchType === 'mail' ? 'courrier(s)' : 'mission(s)'} trouvé(s)` 
+        text: `${filteredData.length} ${searchType === 'visitors' ? 'visiteur(s)' : 'audience(s)'} trouvé(s)` 
       });
     } catch (error) {
       console.error('Error loading results:', error);
@@ -114,13 +124,18 @@ const Search = () => {
   const performSearch = async () => {
     if (!searchTerm.trim() && !Object.values(filters).some(f => f)) {
       setResults([]);
+      setCurrentPage(1);
       return;
     }
 
     setLoading(true);
     setMessage({ type: '', text: '' });
+    setCurrentPage(1); // Reset à la page 1 lors d'une nouvelle recherche
 
     try {
+      // Vérifier si l'utilisateur peut voir toutes les données
+      const canSeeAll = canSeeAllData(profile, rolesCache);
+
       let query;
 
       if (searchType === 'visitors') {
@@ -182,6 +197,11 @@ const Search = () => {
             );
           }
 
+          // Filtrer par hôte/service si ce n'est pas un admin (utiliser la fonction complète)
+          if (!canSeeAll && profile) {
+            finalResults = finalResults.filter(visitor => belongsToUser(visitor, profile, rolesCache));
+          }
+
           // Trier
           finalResults.sort((a, b) => {
             const aVal = a[sortBy];
@@ -228,46 +248,72 @@ const Search = () => {
           
           const { data, error } = await query;
           if (error) throw error;
-          setResults(data || []);
-          setMessage({ type: 'success', text: `${data?.length || 0} visiteur(s) trouvé(s)` });
+          
+          // Filtrer par hôte/service si ce n'est pas un admin (utiliser la fonction complète)
+          let filteredData = data || [];
+          if (!canSeeAll && profile) {
+            filteredData = filteredData.filter(visitor => belongsToUser(visitor, profile, rolesCache));
+          }
+          
+          setResults(filteredData);
+          setMessage({ type: 'success', text: `${filteredData.length} visiteur(s) trouvé(s)` });
         }
-      } else if (searchType === 'mail') {
-        query = supabase.from('mail_entries').select('*');
+      }
+      
+      if (searchType === 'audiences') {
+        query = supabase.from('audience_requests').select('*, host:host_id(full_name, email), service:service_id(name)');
         
         if (searchTerm.trim()) {
           const term = searchTerm.toLowerCase();
           const { data, error } = await query;
           if (error) throw error;
           
-          const filtered = (data || []).filter(m =>
-            m.subject?.toLowerCase().includes(term) ||
-            m.reference_number?.toLowerCase().includes(term) ||
-            m.sender?.toLowerCase().includes(term) ||
-            m.recipient?.toLowerCase().includes(term)
+          const filtered = (data || []).filter(a =>
+            a.requester_name?.toLowerCase().includes(term) ||
+            a.requester_email?.toLowerCase().includes(term) ||
+            a.requester_phone?.toLowerCase().includes(term) ||
+            a.requester_company?.toLowerCase().includes(term) ||
+            a.subject?.toLowerCase().includes(term) ||
+            a.purpose?.toLowerCase().includes(term) ||
+            a.service_name?.toLowerCase().includes(term) ||
+            a.verification_code?.toLowerCase().includes(term) ||
+            a.host?.full_name?.toLowerCase().includes(term)
           );
           
           let finalResults = filtered;
           if (filters.status) {
-            finalResults = finalResults.filter(m => m.status === filters.status);
-          }
-          if (filters.type) {
-            finalResults = finalResults.filter(m => m.type === filters.type);
-          }
-          if (filters.classification) {
-            finalResults = finalResults.filter(m => m.classification === filters.classification);
+            finalResults = finalResults.filter(a => a.status === filters.status);
           }
           if (filters.service) {
-            finalResults = finalResults.filter(m => m.service_concerné_id === filters.service);
+            finalResults = finalResults.filter(a => a.service_id === filters.service);
+          }
+          if (filters.hostId) {
+            finalResults = finalResults.filter(a => a.host_id === filters.hostId);
+          }
+          if (filters.scheduledDateFrom) {
+            finalResults = finalResults.filter(a => 
+              a.scheduled_date && new Date(a.scheduled_date) >= new Date(filters.scheduledDateFrom)
+            );
+          }
+          if (filters.scheduledDateTo) {
+            finalResults = finalResults.filter(a => 
+              a.scheduled_date && new Date(a.scheduled_date) <= new Date(filters.scheduledDateTo)
+            );
           }
           if (filters.dateFrom) {
-            finalResults = finalResults.filter(m => 
-              new Date(m.created_at) >= new Date(filters.dateFrom)
+            finalResults = finalResults.filter(a => 
+              new Date(a.created_at) >= new Date(filters.dateFrom)
             );
           }
           if (filters.dateTo) {
-            finalResults = finalResults.filter(m => 
-              new Date(m.created_at) <= new Date(filters.dateTo + 'T23:59:59')
+            finalResults = finalResults.filter(a => 
+              new Date(a.created_at) <= new Date(filters.dateTo + 'T23:59:59')
             );
+          }
+
+          // Filtrer par hôte/service si ce n'est pas un admin
+          if (!canSeeAll && profile) {
+            finalResults = finalResults.filter(audience => audienceBelongsToUser(audience, profile, rolesCache));
           }
 
           finalResults.sort((a, b) => {
@@ -280,135 +326,49 @@ const Search = () => {
           });
 
           setResults(finalResults);
-          setMessage({ type: 'success', text: `${finalResults.length} courrier(s) trouvé(s)` });
+          setMessage({ type: 'success', text: `${finalResults.length} audience(s) trouvée(s)` });
         } else {
+          // Appliquer les filtres dans la requête SQL seulement pour les filtres non restrictifs
           if (filters.status) {
             query = query.eq('status', filters.status);
           }
-          if (filters.type) {
-            query = query.eq('type', filters.type);
+          // Ne pas filtrer par service_id ou host_id dans SQL, on filtrera côté client avec la logique complète
+          if (filters.scheduledDateFrom) {
+            query = query.gte('scheduled_date', filters.scheduledDateFrom);
           }
-          if (filters.classification) {
-            query = query.eq('classification', filters.classification);
+          if (filters.scheduledDateTo) {
+            query = query.lte('scheduled_date', filters.scheduledDateTo);
           }
+          if (filters.dateFrom) {
+            query = query.gte('created_at', `${filters.dateFrom}T00:00:00`);
+          }
+          if (filters.dateTo) {
+            query = query.lte('created_at', `${filters.dateTo}T23:59:59`);
+          }
+          
+          query = query.order(sortBy, { ascending: sortOrder === 'asc' });
+          
+          const { data, error } = await query;
+          if (error) throw error;
+          
+          // Filtrer côté client avec la logique complète (utiliser audienceBelongsToUser)
+          let filteredData = data || [];
+          
+          // Appliquer les filtres service_id et hostId côté client si spécifiés
           if (filters.service) {
-            query = query.eq('service_concerné_id', filters.service);
+            filteredData = filteredData.filter(a => a.service_id === filters.service);
           }
-          if (filters.dateFrom) {
-            query = query.gte('created_at', `${filters.dateFrom}T00:00:00`);
-          }
-          if (filters.dateTo) {
-            query = query.lte('created_at', `${filters.dateTo}T23:59:59`);
+          if (filters.hostId) {
+            filteredData = filteredData.filter(a => a.host_id === filters.hostId);
           }
           
-          query = query.order(sortBy, { ascending: sortOrder === 'asc' });
-          
-          const { data, error } = await query;
-          if (error) throw error;
-          setResults(data || []);
-          setMessage({ type: 'success', text: `${data?.length || 0} courrier(s) trouvé(s)` });
-        }
-      } else if (searchType === 'missions') {
-        query = supabase.from('missions').select('*, agent:agent_id(full_name, email)');
-        
-        if (searchTerm.trim()) {
-          const term = searchTerm.toLowerCase();
-          const { data, error } = await query;
-          if (error) throw error;
-          
-          const filtered = (data || []).filter(m =>
-            m.objective?.toLowerCase().includes(term) ||
-            m.agent?.full_name?.toLowerCase().includes(term) ||
-            (Array.isArray(m.locations) && m.locations.some(l => l.toLowerCase().includes(term)))
-          );
-          
-          let finalResults = filtered;
-          if (filters.status) {
-            finalResults = finalResults.filter(m => m.status === filters.status);
-          }
-          if (filters.classification) {
-            finalResults = finalResults.filter(m => m.classification === filters.classification);
-          }
-          if (filters.riskLevel) {
-            finalResults = finalResults.filter(m => m.risk_level === filters.riskLevel);
-          }
-          if (filters.startDateFrom) {
-            finalResults = finalResults.filter(m => 
-              m.start_date && new Date(m.start_date) >= new Date(filters.startDateFrom)
-            );
-          }
-          if (filters.startDateTo) {
-            finalResults = finalResults.filter(m => 
-              m.start_date && new Date(m.start_date) <= new Date(filters.startDateTo)
-            );
-          }
-          if (filters.endDateFrom) {
-            finalResults = finalResults.filter(m => 
-              m.end_date && new Date(m.end_date) >= new Date(filters.endDateFrom)
-            );
-          }
-          if (filters.endDateTo) {
-            finalResults = finalResults.filter(m => 
-              m.end_date && new Date(m.end_date) <= new Date(filters.endDateTo)
-            );
-          }
-          if (filters.dateFrom) {
-            finalResults = finalResults.filter(m => 
-              new Date(m.created_at) >= new Date(filters.dateFrom)
-            );
-          }
-          if (filters.dateTo) {
-            finalResults = finalResults.filter(m => 
-              new Date(m.created_at) <= new Date(filters.dateTo + 'T23:59:59')
-            );
-          }
-
-          finalResults.sort((a, b) => {
-            const aVal = a[sortBy];
-            const bVal = b[sortBy];
-            if (sortOrder === 'asc') {
-              return aVal > bVal ? 1 : -1;
-            }
-            return aVal < bVal ? 1 : -1;
-          });
-
-          setResults(finalResults);
-          setMessage({ type: 'success', text: `${finalResults.length} mission(s) trouvée(s)` });
-        } else {
-          if (filters.status) {
-            query = query.eq('status', filters.status);
-          }
-          if (filters.classification) {
-            query = query.eq('classification', filters.classification);
-          }
-          if (filters.riskLevel) {
-            query = query.eq('risk_level', filters.riskLevel);
-          }
-          if (filters.startDateFrom) {
-            query = query.gte('start_date', filters.startDateFrom);
-          }
-          if (filters.startDateTo) {
-            query = query.lte('start_date', filters.startDateTo);
-          }
-          if (filters.endDateFrom) {
-            query = query.gte('end_date', filters.endDateFrom);
-          }
-          if (filters.endDateTo) {
-            query = query.lte('end_date', filters.endDateTo);
-          }
-          if (filters.dateFrom) {
-            query = query.gte('created_at', `${filters.dateFrom}T00:00:00`);
-          }
-          if (filters.dateTo) {
-            query = query.lte('created_at', `${filters.dateTo}T23:59:59`);
+          // Filtrer par hôte/service si ce n'est pas un admin (utiliser la fonction complète)
+          if (!canSeeAll && profile) {
+            filteredData = filteredData.filter(audience => audienceBelongsToUser(audience, profile, rolesCache));
           }
           
-          query = query.order(sortBy, { ascending: sortOrder === 'asc' });
-          
-          const { data, error } = await query;
-          if (error) throw error;
-          setResults(data || []);
-          setMessage({ type: 'success', text: `${data?.length || 0} mission(s) trouvée(s)` });
+          setResults(filteredData);
+          setMessage({ type: 'success', text: `${filteredData.length} audience(s) trouvée(s)` });
         }
       }
     } catch (error) {
@@ -462,23 +422,14 @@ const Search = () => {
         expected: 'bg-blue-100 text-blue-700',
       };
       return colors[status] || 'bg-gray-100 text-gray-700';
-    } else if (type === 'mail') {
+    } else if (type === 'audiences') {
       const colors = {
-        registered: 'bg-blue-100 text-blue-700',
-        assigned: 'bg-yellow-100 text-yellow-700',
-        in_progress: 'bg-purple-100 text-purple-700',
-        processed: 'bg-green-100 text-green-700',
-        rejected: 'bg-red-100 text-red-700',
-        closed: 'bg-gray-100 text-gray-700',
-      };
-      return colors[status] || 'bg-gray-100 text-gray-700';
-    } else if (type === 'missions') {
-      const colors = {
-        draft: 'bg-gray-100 text-gray-700',
-        submitted: 'bg-blue-100 text-blue-700',
-        approved: 'bg-green-100 text-green-700',
-        rejected: 'bg-red-100 text-red-700',
-        closed: 'bg-gray-100 text-gray-700',
+        pending: 'bg-yellow-100 text-yellow-700',
+        declined: 'bg-red-100 text-red-700',
+        confirmed: 'bg-blue-100 text-blue-700',
+        checked_in: 'bg-green-100 text-green-700',
+        completed: 'bg-gray-100 text-gray-700',
+        cancelled: 'bg-orange-100 text-orange-700',
       };
       return colors[status] || 'bg-gray-100 text-gray-700';
     }
@@ -493,23 +444,14 @@ const Search = () => {
         expected: 'Attendu',
       };
       return labels[status] || status;
-    } else if (type === 'mail') {
+    } else if (type === 'audiences') {
       const labels = {
-        registered: 'Enregistré',
-        assigned: 'Assigné',
-        in_progress: 'En cours',
-        processed: 'Traité',
-        rejected: 'Rejeté',
-        closed: 'Fermé',
-      };
-      return labels[status] || status;
-    } else if (type === 'missions') {
-      const labels = {
-        draft: 'Brouillon',
-        submitted: 'Soumis',
-        approved: 'Approuvé',
-        rejected: 'Rejeté',
-        closed: 'Fermé',
+        pending: 'En attente',
+        declined: 'Refusée',
+        confirmed: 'Confirmée',
+        checked_in: 'Reçue',
+        completed: 'Terminée',
+        cancelled: 'Annulée',
       };
       return labels[status] || status;
     }
@@ -551,29 +493,16 @@ const Search = () => {
             </button>
             <button
               onClick={() => {
-                setSearchType('mail');
+                setSearchType('audiences');
                 handleReset();
               }}
               className={`px-4 py-2 rounded-lg font-medium transition-all ${
-                searchType === 'mail'
+                searchType === 'audiences'
                   ? 'bg-primary text-white'
                   : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
               }`}
             >
-              <i className="fas fa-envelope mr-2"></i>Courriers
-            </button>
-            <button
-              onClick={() => {
-                setSearchType('missions');
-                handleReset();
-              }}
-              className={`px-4 py-2 rounded-lg font-medium transition-all ${
-                searchType === 'missions'
-                  ? 'bg-primary text-white'
-                  : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-              }`}
-            >
-              <i className="fas fa-briefcase mr-2"></i>Missions
+              <i className="fas fa-handshake mr-2"></i>Audiences
             </button>
           </div>
         </div>
@@ -589,9 +518,7 @@ const Search = () => {
                 placeholder={
                   searchType === 'visitors'
                     ? 'Rechercher par nom, société, hôte, motif, numéro de pièce...'
-                    : searchType === 'mail'
-                    ? 'Rechercher par objet, référence, expéditeur, destinataire...'
-                    : 'Rechercher par objectif, agent, localisation...'
+                    : 'Rechercher par nom demandeur, email, téléphone, objet, service, code de vérification...'
                 }
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none"
               />
@@ -663,23 +590,14 @@ const Search = () => {
                         <option value="rejected">Rejeté</option>
                       </>
                     )}
-                    {searchType === 'mail' && (
+                    {searchType === 'audiences' && (
                       <>
-                        <option value="registered">Enregistré</option>
-                        <option value="assigned">Assigné</option>
-                        <option value="in_progress">En cours</option>
-                        <option value="processed">Traité</option>
-                        <option value="rejected">Rejeté</option>
-                        <option value="closed">Fermé</option>
-                      </>
-                    )}
-                    {searchType === 'missions' && (
-                      <>
-                        <option value="draft">Brouillon</option>
-                        <option value="submitted">Soumis</option>
-                        <option value="approved">Approuvé</option>
-                        <option value="rejected">Rejeté</option>
-                        <option value="closed">Fermé</option>
+                        <option value="pending">En attente</option>
+                        <option value="declined">Refusée</option>
+                        <option value="confirmed">Confirmée</option>
+                        <option value="checked_in">Reçue</option>
+                        <option value="completed">Terminée</option>
+                        <option value="cancelled">Annulée</option>
                       </>
                     )}
                   </select>
@@ -702,33 +620,16 @@ const Search = () => {
                   </div>
                 )}
 
-                {searchType === 'mail' && (
+                {searchType === 'audiences' && (
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Type</label>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Hôte</label>
                     <select
-                      value={filters.type}
-                      onChange={(e) => setFilters({ ...filters, type: e.target.value })}
+                      value={filters.hostId}
+                      onChange={(e) => setFilters({ ...filters, hostId: e.target.value })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none"
                     >
-                      <option value="">Tous</option>
-                      <option value="incoming">Entrant</option>
-                      <option value="outgoing">Sortant</option>
-                    </select>
-                  </div>
-                )}
-
-                {searchType === 'missions' && (
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Classification</label>
-                    <select
-                      value={filters.classification}
-                      onChange={(e) => setFilters({ ...filters, classification: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none"
-                    >
-                      <option value="">Toutes</option>
-                      <option value="public">Public</option>
-                      <option value="confidentiel">Confidentiel</option>
-                      <option value="secret">Secret</option>
+                      <option value="">Tous les hôtes</option>
+                      {/* Les hôtes seront chargés dynamiquement si nécessaire */}
                     </select>
                   </div>
                 )}
@@ -850,35 +751,17 @@ const Search = () => {
                 </div>
               )}
 
-              {searchType === 'mail' && (
+              {searchType === 'audiences' && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Classification</label>
-                    <select
-                      value={filters.classification}
-                      onChange={(e) => setFilters({ ...filters, classification: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none"
-                    >
-                      <option value="">Toutes</option>
-                      <option value="public">Public</option>
-                      <option value="confidentiel">Confidentiel</option>
-                      <option value="secret">Secret</option>
-                    </select>
-                  </div>
-                </div>
-              )}
-
-              {searchType === 'missions' && (
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
-                  <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Date de début (de)
+                      Date programmée (de)
                     </label>
                     <div className="relative">
                       <input
                         type="date"
-                        value={filters.startDateFrom}
-                        onChange={(e) => setFilters({ ...filters, startDateFrom: e.target.value })}
+                        value={filters.scheduledDateFrom}
+                        onChange={(e) => setFilters({ ...filters, scheduledDateFrom: e.target.value })}
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none"
                         placeholder="jj/mm/aaaa"
                       />
@@ -887,43 +770,13 @@ const Search = () => {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Date de début (à)
+                      Date programmée (à)
                     </label>
                     <div className="relative">
                       <input
                         type="date"
-                        value={filters.startDateTo}
-                        onChange={(e) => setFilters({ ...filters, startDateTo: e.target.value })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none"
-                        placeholder="jj/mm/aaaa"
-                      />
-                      <i className="fas fa-calendar absolute right-3 top-3 text-gray-400 pointer-events-none"></i>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Date de fin (de)
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="date"
-                        value={filters.endDateFrom}
-                        onChange={(e) => setFilters({ ...filters, endDateFrom: e.target.value })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none"
-                        placeholder="jj/mm/aaaa"
-                      />
-                      <i className="fas fa-calendar absolute right-3 top-3 text-gray-400 pointer-events-none"></i>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Date de fin (à)
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="date"
-                        value={filters.endDateTo}
-                        onChange={(e) => setFilters({ ...filters, endDateTo: e.target.value })}
+                        value={filters.scheduledDateTo}
+                        onChange={(e) => setFilters({ ...filters, scheduledDateTo: e.target.value })}
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary outline-none"
                         placeholder="jj/mm/aaaa"
                       />
@@ -962,16 +815,12 @@ const Search = () => {
                     <option value="check_in_time">Heure d'arrivée</option>
                   </>
                 )}
-                {searchType === 'mail' && (
+                {searchType === 'audiences' && (
                   <>
-                    <option value="subject">Objet</option>
-                    <option value="reference_number">Référence</option>
-                  </>
-                )}
-                {searchType === 'missions' && (
-                  <>
-                    <option value="objective">Objectif</option>
-                    <option value="start_date">Date de début</option>
+                    <option value="requester_name">Nom du demandeur</option>
+                    <option value="scheduled_date">Date programmée</option>
+                    <option value="created_at">Date de création</option>
+                    <option value="status">Statut</option>
                   </>
                 )}
               </select>
@@ -1020,8 +869,37 @@ const Search = () => {
             </p>
           </div>
         ) : (
+          <>
+          {/* Pagination */}
+          {results.length > itemsPerPage && (
+            <div className="mb-6 flex items-center justify-between">
+              <div className="text-sm text-gray-600">
+                Affichage {(currentPage - 1) * itemsPerPage + 1} à {Math.min(currentPage * itemsPerPage, results.length)} sur {results.length} résultat(s)
+              </div>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                  disabled={currentPage === 1}
+                  className="px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  <i className="fas fa-chevron-left"></i>
+                </button>
+                <span className="px-4 py-2 bg-primary text-white rounded-lg">
+                  Page {currentPage} / {Math.ceil(results.length / itemsPerPage)}
+                </span>
+                <button
+                  onClick={() => setCurrentPage(prev => Math.min(Math.ceil(results.length / itemsPerPage), prev + 1))}
+                  disabled={currentPage >= Math.ceil(results.length / itemsPerPage)}
+                  className="px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                >
+                  <i className="fas fa-chevron-right"></i>
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {results.map((item, index) => {
+            {results.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).map((item, index) => {
               // Générer des couleurs variées pour chaque carte
               const colorVariants = [
                 { bg: 'bg-gradient-to-br from-blue-400 to-blue-600', avatar: 'bg-blue-500' },
@@ -1043,23 +921,18 @@ const Search = () => {
                   <div className="flex items-center">
                     <div className={`w-16 h-16 rounded-full flex items-center justify-center text-white text-xl font-bold mr-4 shadow-lg ${colorVariant.avatar}`}>
                       {searchType === 'visitors' ? getInitials(item.full_name) :
-                       searchType === 'mail' ? item.reference_number?.substring(0, 2).toUpperCase() || 'M' :
-                       getInitials(item.agent?.full_name || item.objective)}
+                       getInitials(item.requester_name || item.subject)}
                     </div>
                     <div className="flex-1 min-w-0">
                       <h3 className="font-bold text-white truncate text-lg mb-1">
                         {searchType === 'visitors' ? item.full_name :
-                         searchType === 'mail' ? item.subject :
-                         item.objective?.substring(0, 40) + (item.objective?.length > 40 ? '...' : '')}
+                         item.requester_name || item.subject?.substring(0, 40) + (item.subject?.length > 40 ? '...' : '')}
                       </h3>
                       {searchType === 'visitors' && (
                         <p className="text-sm text-white/90 truncate">Hôte: {item.host_name || 'N/A'}</p>
                       )}
-                      {searchType === 'mail' && (
-                        <p className="text-sm text-white/90 truncate">{item.reference_number}</p>
-                      )}
-                      {searchType === 'missions' && (
-                        <p className="text-sm text-white/90 truncate">Agent: {item.agent?.full_name || 'N/A'}</p>
+                      {searchType === 'audiences' && (
+                        <p className="text-sm text-white/90 truncate">Service: {item.service_name || item.service?.name || 'N/A'}</p>
                       )}
                     </div>
                   </div>
@@ -1097,50 +970,35 @@ const Search = () => {
                         )}
                       </>
                     )}
-                    {searchType === 'mail' && (
+                    {searchType === 'audiences' && (
                       <>
                         <div className="flex items-center text-sm text-gray-600 mb-1">
-                          <i className={`fas ${item.type === 'incoming' ? 'fa-inbox' : 'fa-paper-plane'} mr-2 text-gray-400`}></i>
-                          <span>{item.type === 'incoming' ? 'Entrant' : 'Sortant'}</span>
+                          <i className="fas fa-envelope mr-2 text-gray-400"></i>
+                          <span className="truncate">{item.requester_email || 'N/A'}</span>
                         </div>
                         <div className="flex items-center text-sm text-gray-600 mb-1">
-                          <i className="fas fa-user mr-2 text-gray-400"></i>
-                          <span className="truncate">Exp: {item.sender || 'N/A'}</span>
+                          <i className="fas fa-phone mr-2 text-gray-400"></i>
+                          <span className="truncate">{item.requester_phone || 'N/A'}</span>
+                          </div>
+                        <div className="flex items-center text-sm text-gray-600 mb-1">
+                          <i className="fas fa-building mr-2 text-gray-400"></i>
+                          <span className="truncate">Service: {item.service_name || item.service?.name || 'N/A'}</span>
                         </div>
                         <div className="flex items-center text-sm text-gray-600">
-                          <i className="fas fa-user-check mr-2 text-gray-400"></i>
-                          <span className="truncate">Dest: {item.recipient || 'N/A'}</span>
+                          <i className="fas fa-file-alt mr-2 text-gray-400"></i>
+                          <span className="truncate">{item.subject || 'Aucun objet'}</span>
                         </div>
-                        {item.classification && (
-                          <div className="flex items-center text-xs text-gray-500 mt-2">
-                            <i className="fas fa-shield-alt mr-2"></i>
-                            Classification: {item.classification}
-                          </div>
-                        )}
-                      </>
-                    )}
-                    {searchType === 'missions' && (
-                      <>
-                        <div className="flex items-center text-sm text-gray-600 mb-1">
-                          <i className="fas fa-user mr-2 text-gray-400"></i>
-                          <span className="truncate">{item.agent?.full_name || item.agent?.email || 'Agent non assigné'}</span>
-                        </div>
-                        {Array.isArray(item.locations) && item.locations.length > 0 && (
-                          <div className="flex items-start text-sm text-gray-600 mb-1">
-                            <i className="fas fa-map-marker-alt mr-2 text-gray-400 mt-1"></i>
-                            <span className="truncate">{item.locations.join(', ')}</span>
-                          </div>
-                        )}
-                        {item.start_date && item.end_date && (
+                        {item.scheduled_date && (
                           <div className="flex items-center text-xs text-gray-500 mt-2">
                             <i className="fas fa-calendar mr-2"></i>
-                            {new Date(item.start_date).toLocaleDateString('fr-FR')} - {new Date(item.end_date).toLocaleDateString('fr-FR')}
+                            Programmé: {new Date(item.scheduled_date).toLocaleDateString('fr-FR')}
+                            {item.scheduled_time && ` à ${item.scheduled_time.substring(0, 5)}`}
                           </div>
                         )}
-                        {item.classification && (
+                        {item.verification_code && (
                           <div className="flex items-center text-xs text-gray-500 mt-1">
-                            <i className="fas fa-shield-alt mr-2"></i>
-                            Classification: {item.classification}
+                            <i className="fas fa-key mr-2"></i>
+                            Code: {item.verification_code}
                           </div>
                         )}
                       </>
@@ -1196,13 +1054,37 @@ const Search = () => {
               );
             })}
           </div>
+
+          {/* Pagination en bas */}
+          {results.length > itemsPerPage && (
+            <div className="mt-6 flex items-center justify-center gap-2">
+              <button
+                onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                disabled={currentPage === 1}
+                className="px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                <i className="fas fa-chevron-left"></i> Précédent
+              </button>
+              <span className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg font-medium">
+                Page {currentPage} sur {Math.ceil(results.length / itemsPerPage)}
+              </span>
+              <button
+                onClick={() => setCurrentPage(prev => Math.min(Math.ceil(results.length / itemsPerPage), prev + 1))}
+                disabled={currentPage >= Math.ceil(results.length / itemsPerPage)}
+                className="px-4 py-2 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              >
+                Suivant <i className="fas fa-chevron-right"></i>
+              </button>
+            </div>
+          )}
+          </>
         )}
 
         {/* Total */}
         {results.length > 0 && (
           <div className="mt-6 bg-white rounded-xl shadow-md p-4 text-center">
             <p className="text-gray-600">
-              Total: <strong>{results.length}</strong> {searchType === 'visitors' ? 'visiteur(s)' : searchType === 'mail' ? 'courrier(s)' : 'mission(s)'}
+              Total: <strong>{results.length}</strong> {searchType === 'visitors' ? 'visiteur(s)' : 'mission(s)'}
             </p>
           </div>
         )}
@@ -1213,9 +1095,7 @@ const Search = () => {
             <div className="bg-white rounded-lg shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
               <div className="sticky top-0 bg-white border-b border-gray-200 p-6 flex justify-between items-center">
                 <h2 className="text-2xl font-bold text-gray-800">
-                  {searchType === 'visitors' ? 'Détails du Visiteur' :
-                   searchType === 'mail' ? 'Détails du Courrier' :
-                   'Détails de la Mission'}
+                  {searchType === 'visitors' ? 'Détails du Visiteur' : 'Détails de la Mission'}
                 </h2>
                 <button
                   onClick={() => {
@@ -1233,33 +1113,53 @@ const Search = () => {
                     setShowDetail(false);
                     setSelectedItem(null);
                   }} />
-                ) : searchType === 'mail' ? (
-                  <MailDetail mail={selectedItem} onClose={() => {
-                    setShowDetail(false);
-                    setSelectedItem(null);
-                  }} />
                 ) : (
                   <div className="space-y-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Objectif</label>
-                      <p className="text-gray-800">{selectedItem.objective}</p>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Demandeur</label>
+                      <p className="text-gray-800">{selectedItem.requester_name || 'N/A'}</p>
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Agent</label>
-                      <p className="text-gray-800">{selectedItem.agent?.full_name || 'N/A'}</p>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                      <p className="text-gray-800">{selectedItem.requester_email || 'N/A'}</p>
                     </div>
-                    {selectedItem.locations && (
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Localisations</label>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Téléphone</label>
+                      <p className="text-gray-800">{selectedItem.requester_phone || 'N/A'}</p>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Service</label>
+                      <p className="text-gray-800">{selectedItem.service_name || selectedItem.service?.name || 'N/A'}</p>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Objet</label>
+                      <p className="text-gray-800">{selectedItem.subject || 'N/A'}</p>
+                    </div>
+                    {selectedItem.purpose && (
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Motif</label>
+                        <p className="text-gray-800">{selectedItem.purpose}</p>
+                      </div>
+                    )}
+                    {selectedItem.scheduled_date && (
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Date programmée</label>
                         <p className="text-gray-800">
-                          {Array.isArray(selectedItem.locations) ? selectedItem.locations.join(', ') : 'N/A'}
+                          {new Date(selectedItem.scheduled_date).toLocaleDateString('fr-FR')}
+                          {selectedItem.scheduled_time && ` à ${selectedItem.scheduled_time.substring(0, 5)}`}
                         </p>
+                      </div>
+                    )}
+                    {selectedItem.verification_code && (
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Code de vérification</label>
+                        <p className="text-gray-800 font-mono">{selectedItem.verification_code}</p>
                       </div>
                     )}
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">Statut</label>
-                      <span className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(selectedItem.status, 'missions')}`}>
-                        {getStatusLabel(selectedItem.status, 'missions')}
+                      <span className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${getStatusColor(selectedItem.status, 'audiences')}`}>
+                        {getStatusLabel(selectedItem.status, 'audiences')}
                       </span>
                     </div>
                   </div>

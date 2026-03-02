@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { isAdminRoleSync, fetchRoles } from '../../services/roleService';
 import { supabase } from '../../services/supabase';
 import MailForm from './MailForm';
 import MailDetail from './MailDetail';
@@ -10,9 +11,12 @@ const MailList = ({ profile }) => {
     const [selectedMail, setSelectedMail] = useState(null);
     const [activeTab, setActiveTab] = useState('incoming'); // incoming, outgoing
     const [filter, setFilter] = useState('');
+    const [rolesCache, setRolesCache] = useState([]);
 
     useEffect(() => {
         fetchMails();
+        // Charger les rôles pour les vérifications
+        fetchRoles().then(setRolesCache).catch(console.error);
     }, [activeTab]);
 
     const fetchMails = async () => {
@@ -24,7 +28,7 @@ const MailList = ({ profile }) => {
                 .eq('type', activeTab)
                 .order('created_at', { ascending: false });
 
-            if (profile?.entity_id && profile?.role !== 'admin_national') {
+            if (profile?.entity_id && !isAdminRoleSync(profile?.role, rolesCache)) {
                 // query = query.eq('entity_id', profile.entity_id);
             }
 

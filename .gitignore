@@ -31,6 +31,9 @@ Thumbs.db
 *.swo
 *~
 
+# Vercel
+.vercel/
+
 # Exports (générés dynamiquement)
 backend/exports/cartes/*
 backend/exports/csv/*
@@ -42,3 +45,6 @@ backend/exports/backup/*
 *.sqlite3
 *.db
 
+
+.vercel
+.env*.local

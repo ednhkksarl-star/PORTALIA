@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lettre de Soumission - Projet TriGest</title>
+    <style>
+        /* Force l'affichage des couleurs pour tous les navigateurs */
+        html {
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+            color-adjust: exact;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        @page {
+            size: A4;
+            margin: 2.5cm 2cm;
+            /* Supprimer les en-têtes et pieds de page automatiques */
+            @top-center {
+                content: "";
+            }
+            @bottom-center {
+                content: "";
+            }
+            @top-left {
+                content: "";
+            }
+            @top-right {
+                content: "";
+            }
+            @bottom-left {
+                content: "";
+            }
+            @bottom-right {
+                content: "";
+            }
+        }
+
+        body {
+            font-family: 'Times New Roman', 'Times', serif;
+            color: #333;
+            background: #ffffff;
+            line-height: 1.8;
+            font-size: 12pt;
+        }
+
+        .letter-container {
+            max-width: 210mm;
+            margin: 0 auto;
+            background: white;
+            padding: 0;
+        }
+
+        /* En-tête avec logo */
+        .letter-header {
+            width: 100%;
+            margin-bottom: 40px;
+            padding-bottom: 20px;
+            border-bottom: 3px solid #00A896;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .logo-section {
+            float: left;
+            width: 180px;
+            min-width: 180px;
+            vertical-align: top;
+            margin-right: 30px;
+        }
+
+        .logo-section img {
+            max-width: 180px;
+            width: 180px;
+            height: auto;
+            display: block;
+        }
+
+        .header-info {
+            float: none;
+            overflow: hidden;
+            text-align: right;
+            vertical-align: top;
+        }
+
+
+        .header-info .company-name {
+            font-size: 18px;
+            font-weight: bold;
+            color: #00A896;
+            margin-bottom: 5px;
+        }
+
+        .header-info .company-details {
+            font-size: 10pt;
+            color: #666;
+            line-height: 1.6;
+        }
+
+        /* Informations du destinataire */
+        .recipient-section {
+            margin-bottom: 30px;
+        }
+
+        .recipient-info {
+            margin-bottom: 10px;
+        }
+
+        .recipient-info p {
+            margin: 3px 0;
+            font-size: 12pt;
+        }
+
+        /* Date et référence */
+        .letter-meta {
+            margin-bottom: 30px;
+            text-align: right;
+        }
+
+        .letter-meta p {
+            margin: 5px 0;
+            font-size: 11pt;
+            color: #555;
+        }
+
+        /* Objet */
+        .subject-line {
+            margin-bottom: 25px;
+            padding: 12px 15px;
+            background: #f0f9f7;
+            border-left: 4px solid #00A896;
+            border-radius: 4px;
+        }
+
+        .subject-line strong {
+            color: #00A896;
+            font-size: 12pt;
+        }
+
+        /* Corps de la lettre */
+        .letter-body {
+            text-align: justify;
+            margin-bottom: 30px;
+        }
+
+        .letter-body p {
+            margin-bottom: 15px;
+            font-size: 12pt;
+            line-height: 1.8;
+        }
+
+        .letter-body .paragraph-indent {
+            text-indent: 30px;
+        }
+
+        .highlight-box {
+            background: #fff5f5;
+            border-left: 4px solid #e53e3e;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+
+        .highlight-box strong {
+            color: #c53030;
+        }
+
+        .info-box {
+            background: #ebf8ff;
+            border-left: 4px solid #4299e1;
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+
+        .info-box strong {
+            color: #2c5282;
+        }
+
+        /* Liste des avantages */
+        .benefits-list {
+            margin: 20px 0;
+            padding-left: 30px;
+        }
+
+        .benefits-list li {
+            margin: 10px 0;
+            font-size: 12pt;
+            line-height: 1.8;
+        }
+
+        /* Signature */
+        .signature-section {
+            margin-top: 50px;
+            margin-bottom: 30px;
+        }
+
+        .signature-text {
+            margin-bottom: 20px;
+        }
+
+        .signature-name {
+            margin-top: 10px;
+            font-weight: bold;
+            font-size: 12pt;
+        }
+
+        /* Pied de page */
+        .footer {
+            margin-top: 60px;
+            padding-top: 20px;
+            border-top: 2px solid #e0e0e0;
+            text-align: center;
+            font-size: 10pt;
+            color: #666;
+        }
+
+        .footer-company {
+            font-weight: bold;
+            color: #00A896;
+            font-size: 12pt;
+            margin-bottom: 10px;
+        }
+
+        .footer-details {
+            line-height: 1.8;
+            margin: 8px 0;
+            font-size: 10pt;
+        }
+
+        .footer-details span {
+            display: inline-block;
+            margin: 0 10px;
+        }
+
+        .footer-contact {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #e0e0e0;
+            font-size: 10pt;
+        }
+
+        /* Note d'impression */
+        .print-notice {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px;
+            text-align: center;
+            color: #856404;
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        @media print {
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
+
+            /* Préserver exactement la même mise en page */
+            body {
+                background: white !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                font-size: 12pt !important;
+                line-height: 1.8 !important;
+            }
+
+            /* Container - garder la même largeur et centrage */
+            .letter-container {
+                box-shadow: none !important;
+                max-width: 210mm !important;
+                margin: 0 auto !important;
+                padding: 0 !important;
+                background: white !important;
+            }
+
+            /* En-tête - utiliser grid pour stabilité à l'impression (comme parties) */
+            .letter-header {
+                display: grid !important;
+                grid-template-columns: 180px 1fr !important;
+                gap: 30px !important;
+                margin-bottom: 40px !important;
+                padding-bottom: 20px !important;
+                border-bottom: 3px solid #00A896 !important;
+                align-items: start !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .logo-section {
+                width: 180px !important;
+                display: block !important;
+            }
+
+            .logo-section img {
+                max-width: 180px !important;
+                width: 100% !important;
+                height: auto !important;
+                display: block !important;
+            }
+
+            .header-info {
+                text-align: right !important;
+                align-self: start !important;
+                display: block !important;
+            }
+
+            .header-info .company-name {
+                color: #00A896 !important;
+                font-size: 18px !important;
+                font-weight: bold !important;
+                margin-bottom: 5px !important;
+            }
+
+            .header-info .company-details {
+                font-size: 10pt !important;
+                color: #666 !important;
+                line-height: 1.6 !important;
+            }
+
+            /* Destinataire - préserver les marges */
+            .recipient-section {
+                margin-bottom: 30px !important;
+            }
+
+            .recipient-info p {
+                margin: 3px 0 !important;
+                font-size: 12pt !important;
+            }
+
+            /* Date et référence */
+            .letter-meta {
+                margin-bottom: 30px !important;
+                text-align: right !important;
+            }
+
+            .letter-meta p {
+                margin: 5px 0 !important;
+                font-size: 11pt !important;
+                color: #555 !important;
+            }
+
+            /* Objet */
+            .subject-line {
+                margin-bottom: 25px !important;
+                padding: 12px 15px !important;
+                background: #f0f9f7 !important;
+                border-left: 4px solid #00A896 !important;
+                border-radius: 4px !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .subject-line strong {
+                color: #00A896 !important;
+                font-size: 12pt !important;
+            }
+
+            /* Corps de la lettre */
+            .letter-body {
+                text-align: justify !important;
+                margin-bottom: 30px !important;
+            }
+
+            .letter-body p {
+                margin-bottom: 15px !important;
+                font-size: 12pt !important;
+                line-height: 1.8 !important;
+            }
+
+            .letter-body .paragraph-indent {
+                text-indent: 30px !important;
+            }
+
+            /* Encadrés */
+            .highlight-box {
+                background: #fff5f5 !important;
+                border-left: 4px solid #e53e3e !important;
+                padding: 15px 20px !important;
+                margin: 20px 0 !important;
+                border-radius: 4px !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .highlight-box strong {
+                color: #c53030 !important;
+            }
+
+            .info-box {
+                background: #ebf8ff !important;
+                border-left: 4px solid #4299e1 !important;
+                padding: 15px 20px !important;
+                margin: 20px 0 !important;
+                border-radius: 4px !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .info-box strong {
+                color: #2c5282 !important;
+            }
+
+            /* Liste */
+            .benefits-list {
+                margin: 20px 0 !important;
+                padding-left: 30px !important;
+            }
+
+            .benefits-list li {
+                margin: 10px 0 !important;
+                font-size: 12pt !important;
+                line-height: 1.8 !important;
+            }
+
+            /* Signature */
+            .signature-section {
+                margin-top: 50px !important;
+                margin-bottom: 30px !important;
+            }
+
+            .signature-text {
+                margin-bottom: 20px !important;
+            }
+
+            .signature-name {
+                margin-top: 10px !important;
+                font-weight: bold !important;
+                font-size: 12pt !important;
+            }
+
+            /* Pied de page */
+            .footer {
+                margin-top: 60px !important;
+                padding-top: 20px !important;
+                border-top: 2px solid #e0e0e0 !important;
+                text-align: center !important;
+                font-size: 10pt !important;
+                color: #666 !important;
+            }
+
+            .footer-company {
+                color: #00A896 !important;
+                font-weight: bold !important;
+                font-size: 12pt !important;
+                margin-bottom: 10px !important;
+            }
+
+            .footer-details {
+                line-height: 1.8 !important;
+                margin: 8px 0 !important;
+                font-size: 10pt !important;
+            }
+
+            .footer-details span {
+                display: inline-block !important;
+                margin: 0 10px !important;
+            }
+
+            .footer-contact {
+                margin-top: 12px !important;
+                padding-top: 12px !important;
+                border-top: 1px solid #e0e0e0 !important;
+                font-size: 10pt !important;
+            }
+
+            /* Masquer la note d'impression */
+            .print-notice {
+                display: none !important;
+            }
+
+            /* Éviter les coupures */
+            .letter-body,
+            .signature-section,
+            .subject-line,
+            .highlight-box,
+            .info-box {
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+
+            /* Force les marges de page */
+            @page {
+                size: A4 !important;
+                margin: 2.5cm 2cm !important;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .letter-header {
+                grid-template-columns: 1fr !important;
+                gap: 20px !important;
+            }
+
+            .logo-section {
+                width: 100% !important;
+                max-width: 180px !important;
+            }
+
+            .header-info {
+                text-align: left !important;
+            }
+
+            .letter-meta {
+                text-align: left;
+            }
+
+            .footer-details span {
+                display: block;
+                margin: 5px 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Note d'impression (masquée à l'impression) -->
+    <div class="print-notice">
+        💡 <strong>Pour imprimer en PDF :</strong> Appuyez sur Ctrl+P, puis <strong>DÉCOCHEZ</strong> "En-têtes et pieds de page" pour masquer l'URL du fichier.
+    </div>
+
+    <div class="letter-container">
+        <!-- En-tête avec logo -->
+        <div class="letter-header">
+            <div class="logo-section">
+                <img src="assets/logo_big.jpg" alt="BiG SARLU Logo" onerror="this.style.display='none'">
+            </div>
+            <div class="header-info">
+                <div class="company-name">BiG SARLU</div>
+                <div class="company-details">
+                    326, Avenue Prince de Liège<br>
+                    Quartier Haut Commandement<br>
+                    Commune de la Gombe, Kinshasa<br>
+                    République Démocratique du Congo
+                </div>
+            </div>
+        </div>
+
+        <!-- Informations du destinataire -->
+        <div class="recipient-section">
+            <div class="recipient-info">
+                <p><strong>Monsieur Jimmy</strong></p>
+                <p><strong>Conseiller Financier</strong></p>
+                <p><strong>Cabinet du Vice-Premier Ministre</strong></p>
+                <p>Ministère de l'Intérieur, Sécurité,</p>
+                <p>Décentralisation et Affaires Coutumières</p>
+                <p>Kinshasa, RD Congo</p>
+            </div>
+        </div>
+
+        <!-- Date et référence -->
+        <div class="letter-meta">
+            <p>Kinshasa, le <span id="current-date"></span></p>
+            <p style="margin-top: 10px;"><strong>Réf. :</strong> BIG/TRIGEST/2025/001</p>
+        </div>
+
+        <!-- Objet -->
+        <div class="subject-line">
+            <strong>Objet :</strong> Proposition de mise en œuvre du Système de Gestion Administrative « TriGest » pour le Ministère de l'Intérieur, Sécurité, Décentralisation et Affaires Coutumières
+        </div>
+
+        <!-- Formule de politesse d'ouverture -->
+        <div class="letter-body">
+            <p class="paragraph-indent">
+                <strong>Monsieur,</strong>
+            </p>
+
+            <p class="paragraph-indent">
+                Nous avons l'honneur de vous présenter notre proposition relative à la mise en œuvre d'un système intégré de gestion administrative moderne pour le Ministère de l'Intérieur, Sécurité, Décentralisation et Affaires Coutumières (MISDAC). Cette proposition s'inscrit dans le cadre de la modernisation et de la digitalisation des services administratifs de votre institution.
+            </p>
+
+            <!-- Présentation de l'entreprise -->
+            <p class="paragraph-indent">
+                <strong>BiG SARLU</strong>, entreprise congolaise spécialisée dans le développement de solutions technologiques innovantes et sécurisées, se permet de soumettre à votre haute appréciation le projet <strong>« TriGest »</strong> - Système Sécurisé de Gestion Administrative.
+            </p>
+
+            <div class="info-box">
+                <strong>🏢 À propos de BiG SARLU :</strong><br>
+                Notre entreprise, enregistrée sous le RCCM N° RCCCM/23-B-00128, met son expertise au service de l'administration publique congolaise pour offrir des solutions technologiques robustes, sécurisées et adaptées aux besoins spécifiques du secteur public.
+            </div>
+
+            <!-- Présentation du projet -->
+            <p class="paragraph-indent">
+                <strong>TriGest</strong> est une application web moderne et hautement sécurisée conçue spécifiquement pour répondre aux besoins de gestion administrative du MISDAC. Ce système offre une suite complète de fonctionnalités permettant une gestion optimale et transparente des opérations administratives.
+            </p>
+
+            <!-- Fonctionnalités principales -->
+            <p><strong>Les fonctionnalités principales de TriGest incluent :</strong></p>
+
+            <ul class="benefits-list">
+                <li><strong>Module de Gestion des Audiences :</strong> Permet au grand public de faire des demandes d'audience via un formulaire en ligne, avec un système de validation, programmation, génération de QR codes sécurisés et suivi complet du processus.</li>
+                
+                <li><strong>Module de Gestion des Visiteurs :</strong> Enregistrement et suivi en temps réel des visiteurs avec statistiques détaillées par service.</li>
+                
+                <li><strong>Tableau de Bord et Statistiques :</strong> Vue d'ensemble en temps réel avec indicateurs de performance et visualisations graphiques.</li>
+                
+                <li><strong>Applications Mobile (PWA) :</strong> Installation sur smartphones pour un accès rapide et pratique aux fonctionnalités clés, sans nécessiter de navigateur web.</li>
+                
+                <li><strong>Système de Recherche Avancée :</strong> Recherche multi-critères dans l'ensemble des données du système.</li>
+                
+                <li><strong>Export et Rapports :</strong> Génération de rapports PDF/Excel pour analyse et archivage.</li>
+            </ul>
+
+            <!-- Sécurité -->
+            <div class="highlight-box">
+                <strong>🛡️ Sécurité de Niveau Enterprise :</strong><br>
+                TriGest implémente une architecture de sécurité à plusieurs niveaux (6 couches de protection) incluant l'authentification multi-facteurs, le Row Level Security (RLS), le chiffrement des données, et des politiques de sécurité granulaires. Le système est conçu pour résister aux tentatives de piratage et garantir la confidentialité des données administratives sensibles.
+            </div>
+
+            <!-- Avantages -->
+            <p><strong>Les avantages de TriGest pour le MISDAC :</strong></p>
+
+            <ul class="benefits-list">
+                <li><strong>Modernisation :</strong> Digitalisation complète des processus administratifs avec réduction significative du temps de traitement.</li>
+                
+                <li><strong>Transparence :</strong> Traçabilité complète de toutes les opérations avec audit trail automatique.</li>
+                
+                <li><strong>Efficacité :</strong> Réduction des délais de traitement des demandes d'audience de plusieurs jours à quelques heures.</li>
+                
+                <li><strong>Accessibilité :</strong> Accès au système depuis n'importe quel appareil connecté à Internet, y compris smartphones.</li>
+                
+                <li><strong>Sécurité :</strong> Protection maximale des données avec conformité aux standards internationaux de sécurité.</li>
+                
+                <li><strong>Coûts optimisés :</strong> Réduction des coûts opérationnels grâce à l'automatisation des processus.</li>
+                
+                <li><strong>Support continu :</strong> Maintenance, mises à jour de sécurité et support technique inclus dans l'abonnement mensuel.</li>
+            </ul>
+
+            <!-- Proposition financière -->
+            <p class="paragraph-indent">
+                Notre proposition comprend trois composantes principales :
+            </p>
+
+            <div class="info-box">
+                <strong>💰 Proposition Financière :</strong><br><br>
+                • <strong>Acquisition et Développement :</strong> 23,800.00 USD (coût unique)<br>
+                • <strong>Formation des Agents :</strong> 8,100.00 USD (coût unique)<br>
+                • <strong>Abonnement Mensuel :</strong> 2,300.00 USD/mois (hébergement, maintenance, mises à jour, support)<br><br>
+                <strong>Total Initial (One-Time) :</strong> 31,900.00 USD<br><br>
+                <strong>Conditions de Paiement :</strong> Le paiement complet de 31,900.00 USD est requis avant la livraison. L'application sera livrée et déployée dans un délai de <strong>24 heures</strong> après la réception du paiement complet. La formation des agents sera organisée immédiatement après la livraison.
+            </div>
+
+            <!-- Délais -->
+            <p class="paragraph-indent">
+                <strong>Délai de livraison :</strong> L'application sera livrée et déployée dans un délai de <strong>24 heures</strong> après la signature du contrat et la réception du paiement complet. La formation des agents sera organisée immédiatement après la livraison.
+            </p>
+
+            <!-- Garanties -->
+            <p class="paragraph-indent">
+                Nous garantissons une <strong>conformité totale aux spécifications techniques</strong> pendant 12 mois, avec correction gratuite de tout bug majeur. Un support technique prioritaire (réponse sous 4 heures en heures ouvrables) est inclus dans l'abonnement mensuel.
+            </p>
+
+            <!-- Engagement -->
+            <p class="paragraph-indent">
+                <strong>BiG SARLU</strong> s'engage à fournir une solution technologique de qualité supérieure, adaptée aux besoins spécifiques du MISDAC, et à accompagner votre institution dans cette transition numérique en toute transparence et professionnalisme.
+            </p>
+
+            <!-- Conclusion -->
+            <p class="paragraph-indent">
+                Nous restons à votre entière disposition pour toute information complémentaire que vous pourriez souhaiter concernant cette proposition. Nous serions ravis de pouvoir vous présenter le système TriGest lors d'une démonstration personnalisée à votre convenance.
+            </p>
+
+            <p class="paragraph-indent">
+                Dans l'attente de votre retour, nous vous prions d'agréer, Monsieur, l'expression de nos salutations les plus respectueuses et dévouées.
+            </p>
+        </div>
+
+        <!-- Signature -->
+        <div class="signature-section">
+            <div class="signature-text">
+                <p><strong>Pour BiG SARLU</strong></p>
+            </div>
+            <div>
+                <div class="signature-name">
+                    BOMBEKE KINKUNU Espoir
+                </div>
+                <p style="margin-top: 5px; font-size: 11pt;">Directeur Général</p>
+            </div>
+        </div>
+
+        <!-- Pièces jointes -->
+        <div style="margin-top: 40px; font-size: 11pt; color: #666;">
+            <p><strong>Pièces jointes :</strong></p>
+            <ul style="margin-left: 20px; margin-top: 10px;">
+                <li>Fiche descriptive complète du système TriGest</li>
+                <li>Cotation détaillée avec conditions générales</li>
+            </ul>
+        </div>
+
+        <!-- Pied de page -->
+        <div class="footer">
+            <div class="footer-company">BiG SARLU</div>
+            <div class="footer-details">
+                <span><strong>RCCM :</strong> RCCCM/23-B-00128</span>
+                <span><strong>NIF :</strong> A2420596P</span>
+                <span><strong>ID.NAT :</strong> 01-H5300-N26259A</span>
+            </div>
+            <div class="footer-details">
+                326, Avenue Prince de Liège, Quartier Haut Commandement<br>
+                Commune de la Gombe, Kinshasa, RD Congo
+            </div>
+            <div class="footer-contact">
+                <strong>Téléphone :</strong> +243 812 729 990 / +243 859 114 113<br>
+                <strong>Email :</strong> bigholding.rdc@gmail.com
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Afficher la date actuelle
+        document.getElementById('current-date').textContent = new Date().toLocaleDateString('fr-FR', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric'
+        });
+    </script>
+</body>
+</html>
+

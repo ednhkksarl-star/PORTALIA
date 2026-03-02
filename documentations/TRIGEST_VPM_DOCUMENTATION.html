@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TriGest-VPM - Documentation Complète</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+        
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .content {
+            padding: 40px;
+        }
+        
+        .section {
+            margin-bottom: 40px;
+        }
+        
+        .section h2 {
+            color: #667eea;
+            font-size: 2em;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid #667eea;
+        }
+        
+        .section h3 {
+            color: #764ba2;
+            font-size: 1.5em;
+            margin-top: 30px;
+            margin-bottom: 15px;
+        }
+        
+        .section h4 {
+            color: #555;
+            font-size: 1.2em;
+            margin-top: 20px;
+            margin-bottom: 10px;
+        }
+        
+        .workflow-box {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }
+        
+        .workflow-step {
+            background: white;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            position: relative;
+            padding-left: 50px;
+        }
+        
+        .workflow-step::before {
+            content: counter(step-counter);
+            counter-increment: step-counter;
+            position: absolute;
+            left: 15px;
+            top: 15px;
+            background: #667eea;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        
+        .workflow-container {
+            counter-reset: step-counter;
+        }
+        
+        .role-card {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            padding: 20px;
+            margin: 15px 0;
+            border-radius: 10px;
+            border-left: 5px solid #667eea;
+        }
+        
+        .role-card h4 {
+            color: #667eea;
+            margin-top: 0;
+        }
+        
+        .permissions-list {
+            list-style: none;
+            padding-left: 0;
+        }
+        
+        .permissions-list li {
+            padding: 8px 0;
+            padding-left: 25px;
+            position: relative;
+        }
+        
+        .permissions-list li::before {
+            content: "✓";
+            position: absolute;
+            left: 0;
+            color: #28a745;
+            font-weight: bold;
+        }
+        
+        .info-box {
+            background: #e3f2fd;
+            border-left: 4px solid #2196f3;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }
+        
+        .warning-box {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }
+        
+        .success-box {
+            background: #d4edda;
+            border-left: 4px solid #28a745;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        
+        table th, table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        table th {
+            background: #667eea;
+            color: white;
+            font-weight: bold;
+        }
+        
+        table tr:hover {
+            background: #f5f5f5;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: bold;
+            margin: 2px;
+        }
+        
+        .badge-primary {
+            background: #667eea;
+            color: white;
+        }
+        
+        .badge-success {
+            background: #28a745;
+            color: white;
+        }
+        
+        .badge-warning {
+            background: #ffc107;
+            color: #333;
+        }
+        
+        .badge-danger {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .diagram {
+            text-align: center;
+            margin: 30px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+        
+        .arrow {
+            font-size: 2em;
+            color: #667eea;
+            margin: 10px 0;
+        }
+        
+        .module-card {
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 15px 0;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        
+        .module-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
+        .module-card h4 {
+            color: #667eea;
+            margin-top: 0;
+        }
+        
+        footer {
+            background: #333;
+            color: white;
+            text-align: center;
+            padding: 20px;
+        }
+        
+        @media print {
+            @page {
+                margin: 2cm;
+                /* Supprimer les en-têtes et pieds de page par défaut du navigateur */
+                size: A4;
+                /* Masquer les en-têtes et pieds de page du navigateur */
+                marks: none;
+            }
+            
+            /* Forcer l'affichage des couleurs d'arrière-plan lors de l'impression */
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
+            
+            body {
+                background: white;
+                padding: 0;
+            }
+            
+            .container {
+                box-shadow: none;
+                border-radius: 0;
+            }
+            
+            /* Masquer le footer avec la date lors de l'impression */
+            footer {
+                display: none !important;
+            }
+            
+            /* Optimiser l'affichage pour l'impression */
+            header {
+                page-break-after: avoid;
+                background: #667eea !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
+            
+            /* Forcer l'affichage des couleurs pour tous les éléments colorés */
+            .badge-primary,
+            .badge-success,
+            .badge-warning,
+            .badge-danger,
+            .role-card,
+            .info-box,
+            .warning-box,
+            .success-box,
+            table th {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
+            
+            .section {
+                page-break-inside: avoid;
+            }
+            
+            .workflow-step {
+                page-break-inside: avoid;
+            }
+            
+            table {
+                page-break-inside: auto;
+            }
+            
+            tr {
+                page-break-inside: avoid;
+                page-break-after: auto;
+            }
+            
+            /* Masquer les éléments non essentiels à l'impression */
+            .module-card:hover {
+                transform: none;
+                box-shadow: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🏛️ TriGest-VPM</h1>
+            <p>Système de Gestion des Visiteurs et Protocole du Ministère de l'Intérieur</p>
+            <p style="font-size: 0.9em; margin-top: 10px;">Version 1.0.0 - Documentation Complète</p>
+        </header>
+        
+        <div class="content">
+            <!-- Introduction -->
+            <section class="section">
+                <h2>📋 Introduction</h2>
+                <p>
+                    <strong>TriGest-VPM</strong> est une application web moderne conçue pour gérer efficacement 
+                    les visiteurs, les audiences publiques et le protocole au sein du Ministère de l'Intérieur, 
+                    Sécurité, Décentralisation et Affaires Coutumières (MISDAC) de la République Démocratique du Congo.
+                </p>
+                <div class="info-box">
+                    <strong>Objectif principal :</strong> Digitaliser et optimiser la gestion des visiteurs 
+                    et des demandes d'audience, en assurant un suivi complet du processus depuis la demande 
+                    jusqu'à la réception du visiteur.
+                </div>
+            </section>
+            
+            <!-- Architecture -->
+            <section class="section">
+                <h2>🏗️ Architecture de l'Application</h2>
+                <h3>Technologies Utilisées</h3>
+                <ul>
+                    <li><strong>Frontend :</strong> React.js avec hooks modernes</li>
+                    <li><strong>Backend :</strong> Supabase (PostgreSQL + Auth + Edge Functions)</li>
+                    <li><strong>Déploiement :</strong> Vercel (Frontend) + Supabase Cloud (Backend)</li>
+                    <li><strong>Authentification :</strong> Supabase Auth avec Row Level Security (RLS)</li>
+                </ul>
+                
+                <h3>Structure des Modules</h3>
+                <div class="module-card">
+                    <h4>👥 Gestion des Visiteurs</h4>
+                    <p>Enregistrement, suivi et gestion des visiteurs avec système de check-in/check-out.</p>
+                </div>
+                
+                <div class="module-card">
+                    <h4>🤝 Gestion des Audiences</h4>
+                    <p>Gestion complète des demandes d'audience avec workflow de validation multi-niveaux.</p>
+                </div>
+                
+                <div class="module-card">
+                    <h4>🏢 Gestion des Services</h4>
+                    <p>Administration de la hiérarchie des services (National, Province, Commune, Service).</p>
+                </div>
+                
+                <div class="module-card">
+                    <h4>👤 Gestion des Utilisateurs et Rôles</h4>
+                    <p>Système dynamique de gestion des rôles et permissions avec contrôle d'accès granulaire.</p>
+                </div>
+                
+                <div class="module-card">
+                    <h4>📊 Statistiques et Rapports</h4>
+                    <p>Tableaux de bord et statistiques en temps réel pour le suivi des activités.</p>
+                </div>
+                
+                <div class="module-card">
+                    <h4>📜 Historique</h4>
+                    <p>Consultation de l'historique des visiteurs et audiences (jusqu'à 5 ans) pour les administrateurs.</p>
+                </div>
+            </section>
+            
+            <!-- Workflow Principal -->
+            <section class="section">
+                <h2>🔄 Workflow Principal : Demandes d'Audience</h2>
+                
+                <div class="workflow-container">
+                    <div class="workflow-step">
+                        <h4>1. Demande Publique</h4>
+                        <p>Un citoyen soumet une demande d'audience via le formulaire public en ligne. 
+                        Il fournit ses informations personnelles, le service demandé, l'objet de la demande 
+                        et les pièces jointes si nécessaire.</p>
+                        <span class="badge badge-primary">Statut: pending</span>
+                    </div>
+                    
+                    <div class="workflow-step">
+                        <h4>2. Validation par l'Hôte (Chef de Service / VPM)</h4>
+                        <p>L'hôte (Chef de Service ou VPM) examine la demande et peut :</p>
+                        <ul>
+                            <li><strong>Confirmer :</strong> Programme une date et heure d'audience</li>
+                            <li><strong>Refuser :</strong> Rejette la demande avec une raison</li>
+                        </ul>
+                        <span class="badge badge-success">Statut: confirmed</span> ou 
+                        <span class="badge badge-danger">Statut: declined</span>
+                    </div>
+                    
+                    <div class="workflow-step">
+                        <h4>3. Envoi du Code de Vérification</h4>
+                        <p>Lors de la confirmation, un code unique à 5 caractères est généré et envoyé 
+                        au demandeur via WhatsApp. Ce code remplace l'ancien système QR code.</p>
+                        <div class="info-box">
+                            <strong>Code de vérification :</strong> Format alphanumérique unique (ex: A3B7C)
+                        </div>
+                    </div>
+                    
+                    <div class="workflow-step">
+                        <h4>4. Création Automatique du Visiteur</h4>
+                        <p>Une fois l'audience confirmée et le message WhatsApp envoyé, un visiteur est 
+                        automatiquement créé dans le système avec les informations de l'audience.</p>
+                        <span class="badge badge-primary">Statut: expected</span>
+                    </div>
+                    
+                    <div class="workflow-step">
+                        <h4>5. Validation à la Réception Centrale</h4>
+                        <p>L'agent de <strong>Réception Centrale</strong> (protocole00@misdac.cd) :</p>
+                        <ul>
+                            <li>Vérifie le code de vérification du visiteur</li>
+                            <li>Valide l'identité du visiteur</li>
+                            <li>Enregistre l'arrivée (check-in)</li>
+                        </ul>
+                        <span class="badge badge-success">reception_checked_in_at défini</span>
+                    </div>
+                    
+                    <div class="workflow-step">
+                        <h4>6. Orientation par le Protocole</h4>
+                        <p>L'agent de <strong>Protocole Orientation</strong> (protocole01@misdac.cd) :</p>
+                        <ul>
+                            <li>Voit uniquement les visiteurs validés par la réception</li>
+                            <li>Oriente le visiteur vers le service approprié</li>
+                            <li>Enregistre les notes de protocole</li>
+                        </ul>
+                        <span class="badge badge-success">orientation_checked_in_at défini</span>
+                    </div>
+                    
+                    <div class="workflow-step">
+                        <h4>7. Réception par l'Hôte</h4>
+                        <p>Le visiteur est reçu par l'hôte pour l'audience. Le statut passe à "checked_in".</p>
+                        <span class="badge badge-success">Statut: checked_in</span>
+                    </div>
+                    
+                    <div class="workflow-step">
+                        <h4>8. Finalisation</h4>
+                        <p>Après l'audience, le statut passe à "completed" et le visiteur peut être enregistré 
+                        comme "departed" lors de sa sortie.</p>
+                        <span class="badge badge-success">Statut: completed</span>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Workflow Protocole Double -->
+            <section class="section">
+                <h2>🔄 Workflow Protocole Double</h2>
+                <p>
+                    Le système implémente un <strong>workflow en deux niveaux</strong> pour le protocole, 
+                    assurant une séparation claire des responsabilités.
+                </p>
+                
+                <div class="diagram">
+                    <div style="background: #e3f2fd; padding: 20px; border-radius: 10px; margin: 10px 0;">
+                        <h4>📥 Réception Centrale</h4>
+                        <p><strong>protocole00@misdac.cd</strong></p>
+                        <p>Premier point de contact - Validation initiale</p>
+                    </div>
+                    <div class="arrow">⬇️</div>
+                    <div style="background: #f3e5f5; padding: 20px; border-radius: 10px; margin: 10px 0;">
+                        <h4>🧭 Protocole Orientation</h4>
+                        <p><strong>protocole01@misdac.cd</strong></p>
+                        <p>Orientation vers les services - Prise en charge</p>
+                    </div>
+                </div>
+                
+                <h3>Niveau 1 : Réception Centrale</h3>
+                <div class="role-card">
+                    <h4>Réception Centrale (protocole00@misdac.cd)</h4>
+                    <ul class="permissions-list">
+                        <li>Voit <strong>TOUS</strong> les visiteurs</li>
+                        <li>Voit <strong>TOUTES</strong> les audiences</li>
+                        <li>Valide les visiteurs à leur arrivée</li>
+                        <li>Vérifie les codes de vérification</li>
+                        <li>Enregistre le check-in initial</li>
+                        <li>Crée des visiteurs manuellement si nécessaire</li>
+                    </ul>
+                </div>
+                
+                <h3>Niveau 2 : Protocole Orientation</h3>
+                <div class="role-card">
+                    <h4>Protocole Orientation (protocole01@misdac.cd)</h4>
+                    <ul class="permissions-list">
+                        <li>Voit uniquement les visiteurs <strong>validés par la réception</strong></li>
+                        <li>Voit uniquement les audiences <strong>validées à la réception</strong></li>
+                        <li>Oriente les visiteurs vers les services</li>
+                        <li>Enregistre les notes de protocole</li>
+                        <li>Gère le transfert vers les services</li>
+                    </ul>
+                </div>
+                
+                <div class="warning-box">
+                    <strong>Important :</strong> Le Protocole Orientation ne peut voir que les données 
+                    qui ont été validées par la Réception Centrale. Cela garantit un workflow séquentiel 
+                    et une traçabilité complète.
+                </div>
+            </section>
+            
+            <!-- Rôles et Permissions -->
+            <section class="section">
+                <h2>👥 Système de Rôles et Permissions</h2>
+                <p>
+                    Le système utilise une <strong>gestion dynamique des rôles</strong> stockée dans la base de données, 
+                    permettant d'ajouter, modifier ou désactiver des rôles sans modifier le code.
+                </p>
+                
+                <h3>Rôles Principaux</h3>
+                
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Rôle</th>
+                            <th>Code</th>
+                            <th>Description</th>
+                            <th>Accès</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Administrateur National</strong></td>
+                            <td><code>admin_national</code></td>
+                            <td>Accès complet au système</td>
+                            <td><span class="badge badge-success">Complet</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Chef de Protocole</strong></td>
+                            <td><code>chef_protocole</code></td>
+                            <td>Gestion complète du protocole + historique</td>
+                            <td><span class="badge badge-success">Étendu</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Réception Centrale</strong></td>
+                            <td><code>reception_centrale</code></td>
+                            <td>Validation initiale des visiteurs</td>
+                            <td><span class="badge badge-primary">Réception</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Protocole Orientation</strong></td>
+                            <td><code>protocole_orientation</code></td>
+                            <td>Orientation des visiteurs validés</td>
+                            <td><span class="badge badge-primary">Orientation</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Chef de Service</strong></td>
+                            <td><code>chef_service</code></td>
+                            <td>Validation des demandes d'audience</td>
+                            <td><span class="badge badge-warning">Service</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Agent d'Accueil</strong></td>
+                            <td><code>agent_accueil</code></td>
+                            <td>Gestion des visiteurs de son service</td>
+                            <td><span class="badge badge-warning">Limité</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <h3>Permissions par Rôle</h3>
+                
+                <div class="role-card">
+                    <h4>🔐 Administrateur National</h4>
+                    <ul class="permissions-list">
+                        <li>Accès complet à tous les modules</li>
+                        <li>Gestion des utilisateurs et rôles</li>
+                        <li>Consultation de l'historique (5 ans)</li>
+                        <li>Export de données</li>
+                        <li>Configuration du système</li>
+                    </ul>
+                </div>
+                
+                <div class="role-card">
+                    <h4>👔 Chef de Protocole</h4>
+                    <ul class="permissions-list">
+                        <li>Gestion complète des visiteurs et audiences</li>
+                        <li>Consultation de l'historique (5 ans)</li>
+                        <li>Export de données</li>
+                        <li>Statistiques complètes</li>
+                    </ul>
+                </div>
+                
+                <div class="role-card">
+                    <h4>📥 Réception Centrale</h4>
+                    <ul class="permissions-list">
+                        <li>Voir tous les visiteurs</li>
+                        <li>Voir toutes les audiences</li>
+                        <li>Valider les visiteurs à l'arrivée</li>
+                        <li>Vérifier les codes de vérification</li>
+                        <li>Enregistrer le check-in initial</li>
+                    </ul>
+                </div>
+                
+                <div class="role-card">
+                    <h4>🧭 Protocole Orientation</h4>
+                    <ul class="permissions-list">
+                        <li>Voir les visiteurs validés par la réception</li>
+                        <li>Voir les audiences validées à la réception</li>
+                        <li>Orienter les visiteurs</li>
+                        <li>Enregistrer les notes de protocole</li>
+                    </ul>
+                </div>
+            </section>
+            
+            <!-- Gestion des Visiteurs -->
+            <section class="section">
+                <h2>👥 Gestion des Visiteurs</h2>
+                
+                <h3>Types de Visiteurs</h3>
+                <ul>
+                    <li><strong>Visiteurs d'Audience :</strong> Créés automatiquement depuis les audiences confirmées</li>
+                    <li><strong>Visiteurs Manuels :</strong> Créés directement par les agents de protocole</li>
+                </ul>
+                
+                <h3>Statuts des Visiteurs</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Statut</th>
+                            <th>Description</th>
+                            <th>Actions Possibles</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><span class="badge badge-warning">expected</span></td>
+                            <td>Visiteur attendu</td>
+                            <td>Check-in, Modification</td>
+                        </tr>
+                        <tr>
+                            <td><span class="badge badge-success">present</span></td>
+                            <td>Visiteur présent sur les lieux</td>
+                            <td>Check-out, Modification</td>
+                        </tr>
+                        <tr>
+                            <td><span class="badge badge-primary">departed</span></td>
+                            <td>Visiteur parti</td>
+                            <td>Consultation uniquement</td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <h3>Workflow de Gestion</h3>
+                <div class="workflow-container">
+                    <div class="workflow-step">
+                        <h4>1. Création</h4>
+                        <p>Le visiteur est créé automatiquement (depuis une audience) ou manuellement 
+                        (par un agent). Les informations de base sont enregistrées.</p>
+                    </div>
+                    
+                    <div class="workflow-step">
+                        <h4>2. Arrivée (Check-in)</h4>
+                        <p>L'agent de Réception Centrale enregistre l'arrivée du visiteur, vérifie 
+                        son identité et son code de vérification.</p>
+                    </div>
+                    
+                    <div class="workflow-step">
+                        <h4>3. Orientation</h4>
+                        <p>L'agent de Protocole Orientation prend le relais et oriente le visiteur 
+                        vers le service approprié.</p>
+                    </div>
+                    
+                    <div class="workflow-step">
+                        <h4>4. Départ (Check-out)</h4>
+                        <p>Lorsque le visiteur quitte les lieux, son départ est enregistré avec l'heure de sortie.</p>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Gestion des Audiences -->
+            <section class="section">
+                <h2>🤝 Gestion des Audiences</h2>
+                
+                <h3>Statuts des Audiences</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Statut</th>
+                            <th>Description</th>
+                            <th>Qui peut changer</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><span class="badge badge-warning">pending</span></td>
+                            <td>Demande en attente de validation</td>
+                            <td>Grand public (création)</td>
+                        </tr>
+                        <tr>
+                            <td><span class="badge badge-success">confirmed</span></td>
+                            <td>Demande validée, audience programmée</td>
+                            <td>Hôte (Chef de Service / VPM)</td>
+                        </tr>
+                        <tr>
+                            <td><span class="badge badge-danger">declined</span></td>
+                            <td>Demande refusée</td>
+                            <td>Hôte</td>
+                        </tr>
+                        <tr>
+                            <td><span class="badge badge-primary">checked_in</span></td>
+                            <td>Visiteur arrivé, en attente d'audience</td>
+                            <td>Protocole</td>
+                        </tr>
+                        <tr>
+                            <td><span class="badge badge-success">completed</span></td>
+                            <td>Audience terminée</td>
+                            <td>Hôte / Protocole</td>
+                        </tr>
+                        <tr>
+                            <td><span class="badge badge-primary">cancelled</span></td>
+                            <td>Audience annulée</td>
+                            <td>Hôte / Demandeur</td>
+                        </tr>
+                    </tbody>
+                </table>
+                
+                <h3>Processus de Validation</h3>
+                <div class="workflow-container">
+                    <div class="workflow-step">
+                        <h4>1. Soumission de la Demande</h4>
+                        <p>Le citoyen remplit le formulaire public avec ses informations, 
+                        le service demandé et l'objet de la demande.</p>
+                    </div>
+                    
+                    <div class="workflow-step">
+                        <h4>2. Notification à l'Hôte</h4>
+                        <p>L'hôte (Chef de Service ou VPM) reçoit une notification 
+                        de la nouvelle demande.</p>
+                    </div>
+                    
+                    <div class="workflow-step">
+                        <h4>3. Décision de l'Hôte</h4>
+                        <p>L'hôte examine la demande et décide de confirmer (avec date/heure) 
+                        ou de refuser.</p>
+                    </div>
+                    
+                    <div class="workflow-step">
+                        <h4>4. Notification au Demandeur</h4>
+                        <p>Un message WhatsApp est envoyé au demandeur avec le code de vérification 
+                        et les détails de l'audience.</p>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Code de Vérification -->
+            <section class="section">
+                <h2>🔐 Système de Code de Vérification</h2>
+                <p>
+                    Le système utilise un <strong>code unique à 5 caractères alphanumériques</strong> 
+                    pour vérifier l'identité des visiteurs, remplaçant l'ancien système QR code.
+                </p>
+                
+                <div class="info-box">
+                    <h4>Caractéristiques du Code</h4>
+                    <ul>
+                        <li><strong>Format :</strong> 5 caractères alphanumériques (ex: A3B7C, 9X2K1)</li>
+                        <li><strong>Génération :</strong> Automatique lors de la confirmation de l'audience</li>
+                        <li><strong>Envoi :</strong> Via WhatsApp au demandeur</li>
+                        <li><strong>Validation :</strong> Par l'agent de Réception Centrale</li>
+                        <li><strong>Unicité :</strong> Garantie par le système</li>
+                    </ul>
+                </div>
+                
+                <h3>Workflow de Vérification</h3>
+                <div class="workflow-container">
+                    <div class="workflow-step">
+                        <h4>1. Génération</h4>
+                        <p>Le code est généré automatiquement lors de la confirmation de l'audience.</p>
+                    </div>
+                    
+                    <div class="workflow-step">
+                        <h4>2. Envoi WhatsApp</h4>
+                        <p>Le code est envoyé au demandeur via WhatsApp avec les détails de l'audience.</p>
+                    </div>
+                    
+                    <div class="workflow-step">
+                        <h4>3. Présentation</h4>
+                        <p>Le visiteur présente son code à l'agent de Réception Centrale.</p>
+                    </div>
+                    
+                    <div class="workflow-step">
+                        <h4>4. Vérification</h4>
+                        <p>L'agent vérifie le code dans le système et valide l'identité du visiteur.</p>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Historique et Rapports -->
+            <section class="section">
+                <h2>📜 Historique et Rapports</h2>
+                
+                <h3>Module Historique</h3>
+                <p>
+                    Le module Historique permet de consulter l'historique complet des visiteurs et audiences 
+                    avec des filtres avancés par période.
+                </p>
+                
+                <div class="role-card">
+                    <h4>Accès à l'Historique</h4>
+                    <ul class="permissions-list">
+                        <li><strong>Administrateurs Nationaux :</strong> Accès complet</li>
+                        <li><strong>Chef de Protocole :</strong> Accès complet</li>
+                        <li><strong>Autres rôles :</strong> Accès refusé</li>
+                    </ul>
+                </div>
+                
+                <h3>Fonctionnalités</h3>
+                <ul>
+                    <li><strong>Filtres de période :</strong> 1 an, 2 ans, 3 ans, 5 ans ou dates personnalisées</li>
+                    <li><strong>Filtres par statut :</strong> Tous les statuts disponibles</li>
+                    <li><strong>Recherche :</strong> Par nom, société, service, etc.</li>
+                    <li><strong>Pagination :</strong> 50 résultats par page</li>
+                    <li><strong>Export :</strong> Possibilité d'exporter les données</li>
+                </ul>
+                
+                <h3>Statistiques</h3>
+                <p>Le tableau de bord affiche en temps réel :</p>
+                <ul>
+                    <li>Nombre de visiteurs aujourd'hui</li>
+                    <li>Visiteurs présents</li>
+                    <li>Total des audiences</li>
+                    <li>Audiences confirmées, en attente, reçues, refusées</li>
+                    <li>Activité récente</li>
+                </ul>
+            </section>
+            
+            <!-- Sécurité et Permissions -->
+            <section class="section">
+                <h2>🔒 Sécurité et Contrôle d'Accès</h2>
+                
+                <h3>Row Level Security (RLS)</h3>
+                <p>
+                    Le système utilise les politiques RLS de Supabase pour garantir que chaque utilisateur 
+                    ne peut accéder qu'aux données autorisées selon son rôle.
+                </p>
+                
+                <h3>Politiques de Sécurité</h3>
+                <ul>
+                    <li><strong>Isolation des données :</strong> Chaque rôle voit uniquement ses données autorisées</li>
+                    <li><strong>Validation côté serveur :</strong> Toutes les permissions sont vérifiées au niveau de la base de données</li>
+                    <li><strong>Audit trail :</strong> Toutes les actions sont tracées (created_by, updated_by)</li>
+                    <li><strong>Authentification obligatoire :</strong> Aucun accès sans authentification</li>
+                </ul>
+                
+                <h3>Workflow de Sécurité</h3>
+                <div class="workflow-container">
+                    <div class="workflow-step">
+                        <h4>1. Authentification</h4>
+                        <p>L'utilisateur se connecte avec son email et mot de passe via Supabase Auth.</p>
+                    </div>
+                    
+                    <div class="workflow-step">
+                        <h4>2. Chargement du Profil</h4>
+                        <p>Le profil utilisateur est chargé avec son rôle et ses permissions.</p>
+                    </div>
+                    
+                    <div class="workflow-step">
+                        <h4>3. Application des Politiques RLS</h4>
+                        <p>Les politiques RLS filtrent automatiquement les données selon le rôle.</p>
+                    </div>
+                    
+                    <div class="workflow-step">
+                        <h4>4. Affichage Conditionnel</h4>
+                        <p>L'interface affiche uniquement les fonctionnalités autorisées pour le rôle.</p>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Modules Désactivés -->
+            <section class="section">
+                <h2>🚫 Modules Désactivés</h2>
+                <p>
+                    Certains modules ont été désactivés dans la version actuelle de l'application :
+                </p>
+                
+                <div class="warning-box">
+                    <h4>Modules Non Utilisés</h4>
+                    <ul>
+                        <li><strong>Missions (Ordres de Mission) :</strong> Désactivé</li>
+                        <li><strong>Courrier :</strong> Désactivé</li>
+                        <li><strong>Projets :</strong> Désactivé</li>
+                    </ul>
+                    <p style="margin-top: 10px;">
+                        Ces modules restent dans le code mais sont commentés et non accessibles 
+                        via l'interface utilisateur.
+                    </p>
+                </div>
+            </section>
+            
+            <!-- Conclusion -->
+            <section class="section">
+                <h2>✅ Conclusion</h2>
+                <p>
+                    <strong>TriGest-VPM</strong> est un système complet et moderne pour la gestion des visiteurs 
+                    et du protocole au sein du MISDAC. Il offre :
+                </p>
+                <ul>
+                    <li>✅ Un workflow clair et traçable</li>
+                    <li>✅ Une gestion dynamique des rôles et permissions</li>
+                    <li>✅ Une séparation des responsabilités entre Réception Centrale et Protocole Orientation</li>
+                    <li>✅ Un système de vérification sécurisé avec codes uniques</li>
+                    <li>✅ Un historique complet pour les administrateurs</li>
+                    <li>✅ Des statistiques en temps réel</li>
+                    <li>✅ Une interface moderne et intuitive</li>
+                </ul>
+                
+                <div class="success-box">
+                    <strong>🎯 Objectif atteint :</strong> Digitalisation complète de la gestion des visiteurs 
+                    et des audiences avec un suivi complet du processus depuis la demande jusqu'à la réception.
+                </div>
+            </section>
+        </div>
+        
+        <footer>
+            <p>© 2025 Ministère de l'Intérieur, Sécurité, Décentralisation et Affaires Coutumières (MISDAC)</p>
+            <p>République Démocratique du Congo</p>
+            <p style="margin-top: 10px; font-size: 0.9em;">Documentation générée le <span id="date"></span></p>
+        </footer>
+    </div>
+    
+    <script>
+        // Afficher la date actuelle
+        document.getElementById('date').textContent = new Date().toLocaleDateString('fr-FR', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+        });
+    </script>
+</body>
+</html>
+

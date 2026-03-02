@@ -1,6 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../services/supabase';
 import { createUserComplete } from '../../services/adminService';
+import ErrorModal from '../Common/ErrorModal';
+import { useModal } from '../../hooks/useModal';
+import ConfirmModal from '../Common/ConfirmModal';
+import { fetchRoles, getRoleOptions, getRoleLabel as getRoleLabelService, isAdminRoleSync, getDefaultRole, isChefProtocoleRole } from '../../services/roleService';
+import { fetchEntityTypes, getEntityTypeLabel as getEntityTypeLabelService } from '../../services/entityService';
 
 const UsersSupabase = ({ profile }) => {
     const [users, setUsers] = useState([]);
@@ -8,6 +13,9 @@ const UsersSupabase = ({ profile }) => {
     const [showForm, setShowForm] = useState(false);
     const [editingUser, setEditingUser] = useState(null);
     const [entities, setEntities] = useState([]);
+    const [roleOptions, setRoleOptions] = useState([]);
+    const [roles, setRoles] = useState([]);
+    const [entityTypes, setEntityTypes] = useState([]);
     const [formData, setFormData] = useState({
         email: '',
         full_name: '',
@@ -18,11 +26,38 @@ const UsersSupabase = ({ profile }) => {
     });
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
+    const { confirmModal, showConfirm } = useModal();
 
     useEffect(() => {
         fetchUsers();
         fetchEntities();
+        fetchRolesData();
+        fetchEntityTypesData();
     }, []);
+
+    const fetchRolesData = async () => {
+        try {
+            const rolesData = await fetchRoles();
+            setRoles(rolesData);
+            const options = await getRoleOptions();
+            setRoleOptions(options);
+            // Définir le premier rôle comme défaut si disponible
+            if (options.length > 0 && !formData.role) {
+                setFormData(prev => ({ ...prev, role: options[0].value }));
+            }
+        } catch (err) {
+            console.error('Error fetching roles:', err);
+        }
+    };
+
+    const fetchEntityTypesData = async () => {
+        try {
+            const types = await fetchEntityTypes();
+            setEntityTypes(types);
+        } catch (err) {
+            console.error('Error fetching entity types:', err);
+        }
+    };
 
     const fetchUsers = async () => {
         try {
@@ -89,7 +124,7 @@ const UsersSupabase = ({ profile }) => {
             });
 
             let successMessage = 'Utilisateur créé avec succès';
-            
+
             // Si un mot de passe a été généré, l'afficher
             if (result.password) {
                 successMessage += `. Mot de passe généré : ${result.password}. `;
@@ -98,13 +133,8 @@ const UsersSupabase = ({ profile }) => {
                 successMessage += '. L\'utilisateur existe déjà dans Auth, profil créé.';
             }
 
-            // Note: Si auto-confirmation n'est pas activée dans Supabase,
-            // l'utilisateur devra confirmer son email
-            if (result.session) {
-                successMessage += ' L\'utilisateur peut maintenant se connecter.';
-            } else {
-                successMessage += ' L\'utilisateur devra confirmer son email pour se connecter.';
-            }
+            // L'email est automatiquement confirmé lors de la création par l'admin
+            successMessage += ' L\'utilisateur peut maintenant se connecter.';
 
             setSuccess(successMessage);
             setShowForm(false);
@@ -146,9 +176,28 @@ const UsersSupabase = ({ profile }) => {
     };
 
     const handleDeleteUser = async (userId) => {
-        if (!window.confirm('Êtes-vous sûr de vouloir supprimer cet utilisateur ?')) {
-            return;
-        }
+        const user = users.find(u => u.id === userId);
+        const confirmed = await showConfirm({
+            title: 'Confirmer la suppression',
+            message: (
+                <>
+                    <p className="text-gray-700 mb-3">
+                        Êtes-vous sûr de vouloir supprimer l'utilisateur <strong>{user?.email || user?.full_name || 'cet utilisateur'}</strong> ?
+                    </p>
+                    <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
+                        <p className="text-sm text-red-800">
+                            <i className="fas fa-info-circle mr-2"></i>
+                            <strong>Cette action est irréversible.</strong> L'utilisateur et toutes ses données seront définitivement supprimés.
+                        </p>
+                    </div>
+                </>
+            ),
+            type: 'danger',
+            confirmText: 'Supprimer',
+            cancelText: 'Annuler'
+        });
+
+        if (!confirmed) return;
 
         try {
             // Note: La suppression du profil supprimera aussi l'utilisateur auth grâce à CASCADE
@@ -166,23 +215,25 @@ const UsersSupabase = ({ profile }) => {
         }
     };
 
-    const resetForm = () => {
+    const resetForm = async () => {
+        const defaultRole = await getDefaultRole();
         setFormData({
             email: '',
             full_name: '',
-            role: 'agent_accueil',
+            role: defaultRole,
             entity_id: '',
             password: '',
             sendPassword: false,
         });
     };
 
-    const openEditForm = (user) => {
+    const openEditForm = async (user) => {
         setEditingUser(user);
+        const defaultRole = await getDefaultRole();
         setFormData({
             email: user.email || '',
             full_name: user.full_name || '',
-            role: user.role || 'agent_accueil',
+            role: user.role || defaultRole,
             entity_id: user.entity_id || '',
             password: '', // Ne pas afficher le mot de passe lors de l'édition
             sendPassword: false,
@@ -196,45 +247,37 @@ const UsersSupabase = ({ profile }) => {
         setShowForm(true);
     };
 
-    const getRoleLabel = (role) => {
-        const labels = {
-            'admin_national': 'Admin National',
-            'admin_provincial': 'Admin Provincial',
-            'chef_service': 'Chef de Service',
-            'agent_accueil': 'Agent Accueil',
-            'agent_courrier': 'Agent Courrier',
-            'securite': 'Sécurité',
-            'dpo': 'DPO',
-            'auditeur': 'Auditeur'
-        };
-        return labels[role] || role;
+    const getRoleLabel = (roleCode) => {
+        if (!roleCode) return roleCode;
+        const role = roles.find(r => r.code === roleCode);
+        return role ? role.name : roleCode;
     };
 
-    const getTypeLabel = (type) => {
-        const labels = {
-            'national': 'National',
-            'province': 'Province',
-            'commune': 'Commune',
-            'service': 'Service'
-        };
-        return labels[type] || type;
+    const getTypeLabel = (typeCode) => {
+        if (!typeCode) return typeCode;
+        const type = entityTypes.find(t => t.code === typeCode);
+        return type ? type.name : typeCode;
     };
 
-    const roleOptions = [
-        { value: 'admin_national', label: 'Admin National' },
-        { value: 'admin_provincial', label: 'Admin Provincial' },
-        { value: 'chef_service', label: 'Chef de Service' },
-        { value: 'agent_accueil', label: 'Agent Accueil' },
-        { value: 'agent_courrier', label: 'Agent Courrier' },
-        { value: 'securite', label: 'Sécurité' },
-        { value: 'dpo', label: 'DPO' },
-        { value: 'auditeur', label: 'Auditeur' }
-    ];
 
-    // Vérifier si l'utilisateur est admin
-    const isAdmin = profile?.role === 'admin_national' || profile?.role === 'admin_provincial';
+    // Vérifier si l'utilisateur est admin ou chef de protocole (dynamique)
+    // Utiliser roles seulement s'il est chargé, sinon utiliser le fallback
+    const isAdmin = isAdminRoleSync(profile?.role, roles.length > 0 ? roles : null);
+    const isChefProtocole = isChefProtocoleRole(profile?.role, roles.length > 0 ? roles : null);
 
-    if (!isAdmin) {
+    // Le chef de protocole peut seulement gérer les utilisateurs avec des rôles protocole
+    const canManageUsers = isAdmin || isChefProtocole;
+
+    // Afficher un message de chargement si les rôles ne sont pas encore chargés
+    if (roles.length === 0 && loading) {
+        return (
+            <div className="p-6">
+                <div className="text-center text-gray-500">Chargement des permissions...</div>
+            </div>
+        );
+    }
+
+    if (!canManageUsers) {
         return (
             <div className="p-6">
                 <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
@@ -243,6 +286,15 @@ const UsersSupabase = ({ profile }) => {
             </div>
         );
     }
+
+    // Filtrer les utilisateurs selon les permissions
+    // Le chef de protocole ne voit que les utilisateurs avec des rôles protocole
+    const filteredUsers = isChefProtocole && !isAdmin && roles.length > 0
+        ? users.filter(user => {
+            const userRole = roles.find(r => r.code === user.role);
+            return userRole && (userRole.code.includes('protocole') || userRole.code.includes('reception_centrale'));
+        })
+        : users;
 
     return (
         <div className="p-6">
@@ -256,11 +308,14 @@ const UsersSupabase = ({ profile }) => {
                 </button>
             </div>
 
-            {error && (
-                <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-                    {error}
-                </div>
-            )}
+            <ErrorModal
+                isOpen={!!error}
+                title="Erreur"
+                message={error}
+                type="error"
+                onClose={() => setError('')}
+                buttonText="Fermer"
+            />
 
             {success && (
                 <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
@@ -302,7 +357,7 @@ const UsersSupabase = ({ profile }) => {
                                             value={formData.email}
                                             onChange={handleInputChange}
                                             className="w-full p-2 border border-gray-300 rounded focus:ring-primary focus:border-primary"
-                                            placeholder="exemple@misdac.cd"
+                                            placeholder="email@exemple.com"
                                         />
                                     </div>
 
@@ -332,12 +387,23 @@ const UsersSupabase = ({ profile }) => {
                                             onChange={handleInputChange}
                                             className="w-full p-2 border border-gray-300 rounded focus:ring-primary focus:border-primary"
                                         >
-                                            {roleOptions.map((option) => (
+                                            {(isChefProtocole && !isAdmin
+                                                ? roleOptions.filter(option => {
+                                                    const role = roles.find(r => r.code === option.value);
+                                                    return role && (role.code.includes('protocole') || role.code.includes('reception_centrale'));
+                                                })
+                                                : roleOptions
+                                            ).map((option) => (
                                                 <option key={option.value} value={option.value}>
                                                     {option.label}
                                                 </option>
                                             ))}
                                         </select>
+                                        {isChefProtocole && !isAdmin && (
+                                            <p className="text-xs text-gray-500 mt-1">
+                                                Vous pouvez uniquement créer/modifier des utilisateurs avec des rôles protocole
+                                            </p>
+                                        )}
                                     </div>
 
                                     <div>
@@ -379,8 +445,8 @@ const UsersSupabase = ({ profile }) => {
                                             </div>
                                             <div className="bg-blue-100 border border-blue-400 text-blue-700 px-4 py-3 rounded text-sm">
                                                 <strong>Note :</strong> L'utilisateur sera créé automatiquement dans Supabase Auth.
-                                                {formData.password 
-                                                    ? ' Le mot de passe fourni sera utilisé.' 
+                                                {formData.password
+                                                    ? ' Le mot de passe fourni sera utilisé.'
                                                     : ' Un mot de passe sécurisé sera généré et affiché après la création.'}
                                                 {!formData.password && <br />}
                                                 {!formData.password && 'Assurez-vous de le communiquer à l\'utilisateur.'}
@@ -415,7 +481,7 @@ const UsersSupabase = ({ profile }) => {
             )}
 
             {/* Liste des utilisateurs */}
-            <div className="bg-white rounded-xl shadow-md overflow-hidden">
+            <div className="bg-white rounded-xl shadow-md overflow-hidden overflow-x-auto">
                 {loading ? (
                     <div className="p-8 text-center text-gray-500">Chargement...</div>
                 ) : (
@@ -431,14 +497,14 @@ const UsersSupabase = ({ profile }) => {
                             </tr>
                         </thead>
                         <tbody>
-                            {users.length === 0 ? (
+                            {filteredUsers.length === 0 ? (
                                 <tr>
                                     <td colSpan="6" className="p-8 text-center text-gray-500">
                                         Aucun utilisateur trouvé.
                                     </td>
                                 </tr>
                             ) : (
-                                users.map((user) => (
+                                filteredUsers.map((user) => (
                                     <tr key={user.id} className="border-t border-gray-100 hover:bg-gray-50">
                                         <td className="p-4 text-gray-800">{user.email || '-'}</td>
                                         <td className="p-4 text-gray-800 font-medium">{user.full_name || '-'}</td>
@@ -451,7 +517,7 @@ const UsersSupabase = ({ profile }) => {
                                             {user.entities?.name || '-'}
                                         </td>
                                         <td className="p-4 text-gray-600">
-                                            {user.created_at 
+                                            {user.created_at
                                                 ? new Date(user.created_at).toLocaleDateString('fr-FR')
                                                 : '-'}
                                         </td>
@@ -478,6 +544,9 @@ const UsersSupabase = ({ profile }) => {
                     </table>
                 )}
             </div>
+
+            {/* Modal de confirmation */}
+            <ConfirmModal {...confirmModal} />
         </div>
     );
 };

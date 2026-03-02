@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { isAdminRoleSync, fetchRoles } from '../../services/roleService';
 import { supabase } from '../../services/supabase';
 import { generateMissionPDF } from '../../services/pdfService';
 import MissionForm from './MissionForm';
@@ -9,9 +10,12 @@ const MissionList = ({ profile }) => {
     const [showForm, setShowForm] = useState(false);
     const [filter, setFilter] = useState('');
     const [selectedMission, setSelectedMission] = useState(null); // New state for selected mission
+    const [rolesCache, setRolesCache] = useState([]);
 
     useEffect(() => {
         fetchMissions();
+        // Charger les rôles pour les vérifications
+        fetchRoles().then(setRolesCache).catch(console.error);
     }, []);
 
     const fetchMissions = async () => {
@@ -22,7 +26,7 @@ const MissionList = ({ profile }) => {
                 .select('*, profiles(full_name)')
                 .order('created_at', { ascending: false });
 
-            if (profile?.entity_id && profile?.role !== 'admin_national') {
+            if (profile?.entity_id && !isAdminRoleSync(profile?.role, rolesCache)) {
                 // query = query.eq('entity_id', profile.entity_id);
             }
 

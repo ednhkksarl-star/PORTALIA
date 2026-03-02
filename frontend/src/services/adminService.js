@@ -106,81 +106,64 @@ const generateRandomPassword = () => {
 
 /**
  * Crée un utilisateur et son profil en une seule opération
- * Utilise auth.signUp puis crée le profil
+ * Utilise l'API backend pour éviter les problèmes de rate limiting et gérer les conflits
  * 
  * @param {Object} userData - Données de l'utilisateur
  * @returns {Promise<Object>} - Résultat de la création
  */
 export const createUserComplete = async (userData) => {
     try {
-        // Générer un mot de passe si non fourni
-        const password = userData.password || generateRandomPassword();
-
-        // Créer l'utilisateur dans Supabase Auth
-        const { data: authData, error: authError } = await supabase.auth.signUp({
-            email: userData.email,
-            password: password,
-            options: {
-                data: {
-                    full_name: userData.full_name,
-                    role: userData.role
-                },
-                emailRedirectTo: window.location.origin
-            }
+        // Utiliser l'API backend qui utilise l'API Admin
+        // Cela évite les problèmes de rate limiting et gère mieux les conflits
+        const response = await fetch('/api/users/create', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                email: userData.email,
+                password: userData.password || undefined, // Ne pas envoyer si vide
+                full_name: userData.full_name,
+                role: userData.role,
+                entity_id: userData.entity_id || null,
+            })
         });
 
-        if (authError) {
-            // Si l'utilisateur existe déjà, essayer de créer juste le profil
-            if (authError.message.includes('already registered') || authError.message.includes('already exists')) {
-                // Vérifier si le profil existe déjà
-                const { data: existingProfile } = await supabase
-                    .from('profiles')
-                    .select('*')
-                    .eq('email', userData.email)
-                    .single();
+        const result = await response.json();
 
-                if (existingProfile) {
-                    throw new Error('Un utilisateur avec cet email existe déjà.');
-                }
-
-                // Essayer de récupérer l'utilisateur depuis auth
-                // Note: On ne peut pas utiliser admin.getUserByEmail côté client
-                // Dans ce cas, on indique à l'admin de créer manuellement
-                throw new Error('Un utilisateur avec cet email existe déjà dans Supabase Auth. Veuillez créer le profil manuellement dans Supabase Dashboard.');
+        if (!response.ok) {
+            // Gérer les erreurs spécifiques
+            if (response.status === 409) {
+                throw new Error(result.message || 'Un utilisateur avec cet email existe déjà.');
             }
-            throw authError;
+            throw new Error(result.message || 'Erreur lors de la création de l\'utilisateur');
         }
 
-        // Si l'utilisateur est créé, créer le profil
-        if (authData.user) {
-            const { data: profileData, error: profileError } = await supabase
-                .from('profiles')
-                .insert([{
-                    id: authData.user.id,
-                    email: userData.email,
-                    full_name: userData.full_name,
-                    role: userData.role,
-                    entity_id: userData.entity_id || null,
-                }]);
-
-            if (profileError) {
-                console.error('Error creating profile:', profileError);
-                // Note: L'utilisateur est créé dans auth mais le profil échoue
-                // L'utilisateur devra être supprimé manuellement ou via une fonction de nettoyage
-                throw new Error('Utilisateur créé dans Auth mais échec de création du profil: ' + profileError.message);
-            }
-
-            return {
-                user: authData.user,
-                profile: profileData,
-                password: password, // Retourner le mot de passe généré pour l'envoyer à l'utilisateur
-                session: authData.session
-            };
+        if (!result.success) {
+            throw new Error(result.message || 'Erreur lors de la création de l\'utilisateur');
         }
 
-        throw new Error('Utilisateur non créé');
+        // Retourner les données dans le format attendu
+        return {
+            user: result.data.user,
+            profile: result.data.profile,
+            password: result.data.password || result.data.password_info?.password, // Mot de passe généré si disponible
+            session: null // L'API admin ne retourne pas de session
+        };
+
     } catch (error) {
         console.error('Error in createUserComplete:', error);
+        
+        // Gérer les erreurs de réseau
+        if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
+            throw new Error('Erreur de connexion. Vérifiez votre connexion internet.');
+        }
+
+        // Gérer les erreurs de rate limiting
+        if (error.message.includes('429') || error.message.includes('rate limit') || error.message.includes('after')) {
+            throw new Error('Trop de tentatives. Veuillez patienter quelques secondes avant de réessayer.');
+        }
+
         throw error;
     }
 };

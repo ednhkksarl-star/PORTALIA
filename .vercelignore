@@ -1,0 +1,22 @@
+# Fichiers et dossiers à ignorer lors du déploiement Vercel
+
+# Backend local (non utilisé sur Vercel)
+backend/
+
+# Documentation
+*.md
+documentations/
+
+# Assets non utilisés
+batch/
+
+# Node modules (toujours ignorés automatiquement)
+node_modules/
+
+# Fichiers de configuration locaux
+.env.local
+.env.*.local
+
+# Build outputs (seront régénérés)
+frontend/build/
+

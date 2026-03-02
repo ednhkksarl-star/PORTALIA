@@ -8,16 +8,21 @@ const Statistics = () => {
     visitorsPresent: 0,
     visitorsDeparted: 0,
     visitorsExpected: 0,
-    mailIncoming: 0,
-    mailOutgoing: 0,
-    mailRegistered: 0,
-    mailProcessed: 0,
-    mailInProgress: 0,
-    mailRejected: 0,
-    totalMissions: 0,
-    missionsDraft: 0,
-    missionsApproved: 0,
-    missionsRejected: 0,
+    // totalMissions: 0,
+    // missionsDraft: 0,
+    // missionsApproved: 0,
+    // missionsRejected: 0,
+    totalAudiences: 0,
+    audiencesPending: 0,
+    audiencesConfirmed: 0,
+    audiencesDeclined: 0,
+    audiencesCheckedIn: 0,
+    audiencesCompleted: 0,
+    // totalProjects: 0,
+    // projectsActive: 0,
+    // projectsOnHold: 0,
+    // projectsCompleted: 0,
+    // projectsCancelled: 0,
     totalServices: 0,
   });
   const [loading, setLoading] = useState(true);
@@ -37,14 +42,14 @@ const Statistics = () => {
       const [
         usersData,
         visitorsData,
-        mailData,
-        missionsData,
+        audiencesData,
         servicesData,
       ] = await Promise.all([
         supabase.from('profiles').select('id', { count: 'exact', head: true }),
         supabase.from('visitors').select('status', { count: 'exact' }),
-        supabase.from('mail_entries').select('type, status', { count: 'exact' }),
-        supabase.from('missions').select('status', { count: 'exact' }),
+        supabase.from('audience_requests').select('status', { count: 'exact' }),
+        // supabase.from('missions').select('status', { count: 'exact' }), // Module désactivé
+        // supabase.from('projects').select('status', { count: 'exact' }), // Module désactivé
         supabase.from('entities').select('id', { count: 'exact', head: true }).eq('type', 'service'),
       ]);
 
@@ -55,22 +60,29 @@ const Statistics = () => {
       const visitorsDeparted = visitors.filter(v => v.status === 'departed').length;
       const visitorsExpected = visitors.filter(v => v.status === 'expected').length;
 
-      // Calculer les statistiques des courriers
-      const mail = mailData.data || [];
-      const totalMail = mailData.count || mail.length;
-      const mailIncoming = mail.filter(m => m.type === 'incoming').length;
-      const mailOutgoing = mail.filter(m => m.type === 'outgoing').length;
-      const mailRegistered = mail.filter(m => m.status === 'registered').length;
-      const mailProcessed = mail.filter(m => m.status === 'processed').length;
-      const mailInProgress = mail.filter(m => m.status === 'in_progress').length;
-      const mailRejected = mail.filter(m => m.status === 'rejected').length;
+      // Calculer les statistiques des audiences (remplace Missions)
+      const audiences = audiencesData.data || [];
+      const totalAudiences = audiencesData.count || audiences.length;
+      const audiencesPending = audiences.filter(a => a.status === 'pending').length;
+      const audiencesConfirmed = audiences.filter(a => a.status === 'confirmed').length;
+      const audiencesDeclined = audiences.filter(a => a.status === 'declined').length;
+      const audiencesCheckedIn = audiences.filter(a => a.status === 'checked_in').length;
+      const audiencesCompleted = audiences.filter(a => a.status === 'completed').length;
 
-      // Calculer les statistiques des missions
-      const missions = missionsData.data || [];
-      const totalMissions = missionsData.count || missions.length;
-      const missionsDraft = missions.filter(m => m.status === 'draft').length;
-      const missionsApproved = missions.filter(m => m.status === 'approved').length;
-      const missionsRejected = missions.filter(m => m.status === 'rejected').length;
+      // Calculer les statistiques des missions (désactivé - conservé en commentaire)
+      // const missions = missionsData.data || [];
+      // const totalMissions = missionsData.count || missions.length;
+      // const missionsDraft = missions.filter(m => m.status === 'draft').length;
+      // const missionsApproved = missions.filter(m => m.status === 'approved').length;
+      // const missionsRejected = missions.filter(m => m.status === 'rejected').length;
+
+      // Calculer les statistiques des projets (désactivé - conservé en commentaire)
+      // const projects = projectsData.data || [];
+      // const totalProjects = projectsData.count || projects.length;
+      // const projectsActive = projects.filter(p => p.status === 'active').length;
+      // const projectsOnHold = projects.filter(p => p.status === 'on_hold').length;
+      // const projectsCompleted = projects.filter(p => p.status === 'completed').length;
+      // const projectsCancelled = projects.filter(p => p.status === 'cancelled').length;
 
       setStats({
         totalUsers: usersData.count || 0,
@@ -78,16 +90,17 @@ const Statistics = () => {
         visitorsPresent,
         visitorsDeparted,
         visitorsExpected,
-        mailIncoming,
-        mailOutgoing,
-        mailRegistered,
-        mailProcessed,
-        mailInProgress,
-        mailRejected,
-        totalMissions: totalMissions,
-        missionsDraft,
-        missionsApproved,
-        missionsRejected,
+        totalAudiences: totalAudiences,
+        audiencesPending,
+        audiencesConfirmed,
+        audiencesDeclined,
+        audiencesCheckedIn,
+        audiencesCompleted,
+        // totalProjects: totalProjects,
+        // projectsActive,
+        // projectsOnHold,
+        // projectsCompleted,
+        // projectsCancelled,
         totalServices: servicesData.count || 0,
       });
     } catch (error) {
@@ -114,12 +127,6 @@ const Statistics = () => {
     : 0;
   const visitorsDepartedPercent = stats.totalVisitors > 0 
     ? ((stats.visitorsDeparted / stats.totalVisitors) * 100).toFixed(1) 
-    : 0;
-  const mailProcessedPercent = (stats.mailIncoming + stats.mailOutgoing) > 0 
-    ? ((stats.mailProcessed / (stats.mailIncoming + stats.mailOutgoing)) * 100).toFixed(1) 
-    : 0;
-  const mailInProgressPercent = (stats.mailIncoming + stats.mailOutgoing) > 0 
-    ? ((stats.mailInProgress / (stats.mailIncoming + stats.mailOutgoing)) * 100).toFixed(1) 
     : 0;
 
   return (
@@ -178,38 +185,41 @@ const Statistics = () => {
             </div>
           </div>
 
-          {/* Courriers Entrants */}
+          {/* Audiences */}
           <div className="bg-white rounded-lg shadow-lg p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-gray-500 text-sm mb-1">Courriers Entrants</p>
-                <p className="text-3xl font-bold text-purple-600">{stats.mailIncoming}</p>
+                <p className="text-gray-500 text-sm mb-1">Total Audiences</p>
+                <p className="text-3xl font-bold text-purple-600">{stats.totalAudiences}</p>
               </div>
-              <i className="fas fa-inbox text-4xl text-purple-600 opacity-20"></i>
+              <i className="fas fa-handshake text-4xl text-purple-600 opacity-20"></i>
             </div>
           </div>
 
-          {/* Courriers Sortants */}
-          <div className="bg-white rounded-lg shadow-lg p-6">
+          {/* Total Projets (désactivé - conservé en commentaire) */}
+          {/* <div className="bg-white rounded-lg shadow-lg p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-gray-500 text-sm mb-1">Courriers Sortants</p>
-                <p className="text-3xl font-bold text-indigo-600">{stats.mailOutgoing}</p>
+                <p className="text-gray-500 text-sm mb-1">Total Projets</p>
+                <p className="text-3xl font-bold text-indigo-600">{stats.totalProjects}</p>
               </div>
-              <i className="fas fa-paper-plane text-4xl text-indigo-600 opacity-20"></i>
+              <i className="fas fa-project-diagram text-4xl text-indigo-600 opacity-20"></i>
             </div>
-          </div>
+          </div> */}
 
-          {/* Missions */}
-          <div className="bg-white rounded-lg shadow-lg p-6">
+          {/* Projets Terminés (désactivé - conservé en commentaire) */}
+          {/* <div className="bg-white rounded-lg shadow-lg p-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-gray-500 text-sm mb-1">Total Missions</p>
-                <p className="text-3xl font-bold text-teal-600">{stats.totalMissions}</p>
+                <p className="text-gray-500 text-sm mb-1">Projets Terminés</p>
+                <p className="text-3xl font-bold text-green-600">{stats.projectsCompleted}</p>
+                <p className="text-xs text-gray-500 mt-1">
+                  {stats.totalProjects > 0 ? ((stats.projectsCompleted / stats.totalProjects) * 100).toFixed(1) : 0}%
+                </p>
               </div>
-              <i className="fas fa-briefcase text-4xl text-teal-600 opacity-20"></i>
+              <i className="fas fa-check-double text-4xl text-green-600 opacity-20"></i>
             </div>
-          </div>
+          </div> */}
 
           {/* Services */}
           <div className="bg-white rounded-lg shadow-lg p-6">
@@ -219,6 +229,28 @@ const Statistics = () => {
                 <p className="text-3xl font-bold text-pink-600">{stats.totalServices}</p>
               </div>
               <i className="fas fa-building text-4xl text-pink-600 opacity-20"></i>
+            </div>
+          </div>
+
+          {/* Audiences En Attente */}
+          <div className="bg-white rounded-lg shadow-lg p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-gray-500 text-sm mb-1">Audiences En Attente</p>
+                <p className="text-3xl font-bold text-yellow-600">{stats.audiencesPending}</p>
+              </div>
+              <i className="fas fa-clock text-4xl text-yellow-600 opacity-20"></i>
+            </div>
+          </div>
+
+          {/* Audiences Reçues */}
+          <div className="bg-white rounded-lg shadow-lg p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-gray-500 text-sm mb-1">Audiences Reçues</p>
+                <p className="text-3xl font-bold text-blue-600">{stats.audiencesCheckedIn}</p>
+              </div>
+              <i className="fas fa-user-check text-4xl text-blue-600 opacity-20"></i>
             </div>
           </div>
         </div>
@@ -268,56 +300,56 @@ const Statistics = () => {
             </div>
           </div>
 
-          {/* Répartition des Courriers par Statut */}
+          {/* Répartition des Audiences par Statut */}
           <div className="bg-white rounded-lg shadow-lg p-6">
-            <h2 className="text-xl font-semibold text-gray-800 mb-4">Répartition des Courriers</h2>
+            <h2 className="text-xl font-semibold text-gray-800 mb-4">Répartition des Audiences</h2>
             <div className="space-y-4">
               <div>
                 <div className="flex justify-between mb-2">
-                  <span className="text-sm text-gray-700">Traités</span>
-                  <span className="text-sm font-medium text-gray-700">{stats.mailProcessed}</span>
+                  <span className="text-sm text-gray-700">Confirmées</span>
+                  <span className="text-sm font-medium text-gray-700">{stats.audiencesConfirmed}</span>
                 </div>
                 <div className="w-full bg-gray-200 rounded-full h-4">
                   <div
                     className="bg-green-600 h-4 rounded-full transition-all"
-                    style={{ width: `${mailProcessedPercent}%` }}
+                    style={{ width: `${stats.totalAudiences > 0 ? ((stats.audiencesConfirmed / stats.totalAudiences) * 100).toFixed(1) : 0}%` }}
                   ></div>
                 </div>
               </div>
               <div>
                 <div className="flex justify-between mb-2">
-                  <span className="text-sm text-gray-700">En Cours</span>
-                  <span className="text-sm font-medium text-gray-700">{stats.mailInProgress}</span>
+                  <span className="text-sm text-gray-700">En attente</span>
+                  <span className="text-sm font-medium text-gray-700">{stats.audiencesPending}</span>
                 </div>
                 <div className="w-full bg-gray-200 rounded-full h-4">
                   <div
                     className="bg-yellow-600 h-4 rounded-full transition-all"
-                    style={{ width: `${mailInProgressPercent}%` }}
+                    style={{ width: `${stats.totalAudiences > 0 ? ((stats.audiencesPending / stats.totalAudiences) * 100).toFixed(1) : 0}%` }}
                   ></div>
                 </div>
               </div>
               <div>
                 <div className="flex justify-between mb-2">
-                  <span className="text-sm text-gray-700">Enregistrés</span>
-                  <span className="text-sm font-medium text-gray-700">{stats.mailRegistered}</span>
+                  <span className="text-sm text-gray-700">Reçues</span>
+                  <span className="text-sm font-medium text-gray-700">{stats.audiencesCheckedIn}</span>
                 </div>
                 <div className="w-full bg-gray-200 rounded-full h-4">
                   <div
                     className="bg-blue-600 h-4 rounded-full transition-all"
-                    style={{ width: `${(stats.mailIncoming + stats.mailOutgoing) > 0 ? ((stats.mailRegistered / (stats.mailIncoming + stats.mailOutgoing)) * 100).toFixed(1) : 0}%` }}
+                    style={{ width: `${stats.totalAudiences > 0 ? ((stats.audiencesCheckedIn / stats.totalAudiences) * 100).toFixed(1) : 0}%` }}
                   ></div>
                 </div>
               </div>
-              {stats.mailRejected > 0 && (
+              {stats.audiencesDeclined > 0 && (
                 <div>
                   <div className="flex justify-between mb-2">
-                    <span className="text-sm text-gray-700">Rejetés</span>
-                    <span className="text-sm font-medium text-gray-700">{stats.mailRejected}</span>
+                    <span className="text-sm text-gray-700">Refusées</span>
+                    <span className="text-sm font-medium text-gray-700">{stats.audiencesDeclined}</span>
                   </div>
                   <div className="w-full bg-gray-200 rounded-full h-4">
                     <div
                       className="bg-red-600 h-4 rounded-full transition-all"
-                      style={{ width: `${(stats.mailIncoming + stats.mailOutgoing) > 0 ? ((stats.mailRejected / (stats.mailIncoming + stats.mailOutgoing)) * 100).toFixed(1) : 0}%` }}
+                      style={{ width: `${stats.totalAudiences > 0 ? ((stats.audiencesDeclined / stats.totalAudiences) * 100).toFixed(1) : 0}%` }}
                     ></div>
                   </div>
                 </div>
@@ -325,6 +357,67 @@ const Statistics = () => {
             </div>
           </div>
         </div>
+
+        {/* Graphiques supplémentaires pour les projets (désactivé - conservé en commentaire) */}
+        {/* <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+          <div className="bg-white rounded-lg shadow-lg p-6">
+            <h2 className="text-xl font-semibold text-gray-800 mb-4">Répartition des Projets</h2>
+            <div className="space-y-4">
+              <div>
+                <div className="flex justify-between mb-2">
+                  <span className="text-sm text-gray-700">Actifs</span>
+                  <span className="text-sm font-medium text-gray-700">{stats.projectsActive}</span>
+                </div>
+                <div className="w-full bg-gray-200 rounded-full h-4">
+                  <div
+                    className="bg-blue-600 h-4 rounded-full transition-all"
+                    style={{ width: `${stats.totalProjects > 0 ? ((stats.projectsActive / stats.totalProjects) * 100).toFixed(1) : 0}%` }}
+                  ></div>
+                </div>
+              </div>
+              <div>
+                <div className="flex justify-between mb-2">
+                  <span className="text-sm text-gray-700">Terminés</span>
+                  <span className="text-sm font-medium text-gray-700">{stats.projectsCompleted}</span>
+                </div>
+                <div className="w-full bg-gray-200 rounded-full h-4">
+                  <div
+                    className="bg-green-600 h-4 rounded-full transition-all"
+                    style={{ width: `${stats.totalProjects > 0 ? ((stats.projectsCompleted / stats.totalProjects) * 100).toFixed(1) : 0}%` }}
+                  ></div>
+                </div>
+              </div>
+              {stats.projectsOnHold > 0 && (
+                <div>
+                  <div className="flex justify-between mb-2">
+                    <span className="text-sm text-gray-700">En attente</span>
+                    <span className="text-sm font-medium text-gray-700">{stats.projectsOnHold}</span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-4">
+                    <div
+                      className="bg-yellow-600 h-4 rounded-full transition-all"
+                      style={{ width: `${stats.totalProjects > 0 ? ((stats.projectsOnHold / stats.totalProjects) * 100).toFixed(1) : 0}%` }}
+                    ></div>
+                  </div>
+                </div>
+              )}
+              {stats.projectsCancelled > 0 && (
+                <div>
+                  <div className="flex justify-between mb-2">
+                    <span className="text-sm text-gray-700">Annulés</span>
+                    <span className="text-sm font-medium text-gray-700">{stats.projectsCancelled}</span>
+                  </div>
+                  <div className="w-full bg-gray-200 rounded-full h-4">
+                    <div
+                      className="bg-red-600 h-4 rounded-full transition-all"
+                      style={{ width: `${stats.totalProjects > 0 ? ((stats.projectsCancelled / stats.totalProjects) * 100).toFixed(1) : 0}%` }}
+                    ></div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div> */}
       </div>
     </div>
   );

@@ -1,5 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../services/supabase';
+import ErrorModal from '../Common/ErrorModal';
+import {
+    fetchEntityTypes,
+    getEntityTypeOptions,
+    getEntityTypeLabel as getEntityTypeLabelService,
+    getEntityTypeColor as getEntityTypeColorService,
+    getEntityTypeOrderMap
+} from '../../services/entityService';
+import { isAdminRoleSync, fetchRoles } from '../../services/roleService';
+import ConfirmModal from '../Common/ConfirmModal';
 
 const EntitiesList = ({ profile }) => {
     const [entities, setEntities] = useState([]);
@@ -8,16 +18,50 @@ const EntitiesList = ({ profile }) => {
     const [editingEntity, setEditingEntity] = useState(null);
     const [formData, setFormData] = useState({
         name: '',
-        type: 'service',
+        type: '', // Sera défini après le chargement des types
         parent_id: '',
     });
     const [error, setError] = useState('');
     const [success, setSuccess] = useState('');
     const [parentEntities, setParentEntities] = useState([]);
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+    const [entityToDelete, setEntityToDelete] = useState(null);
+    const [typeOptions, setTypeOptions] = useState([]);
+    const [entityTypes, setEntityTypes] = useState([]);
+    const [typeOrderMap, setTypeOrderMap] = useState({});
+    const [rolesCache, setRolesCache] = useState([]);
 
     useEffect(() => {
-        fetchEntities();
+        // Charger d'abord les types, puis les entités
+        fetchEntityTypesData().then(() => {
+            fetchEntities();
+        });
+        // Charger les rôles pour les vérifications
+        fetchRoles().then(setRolesCache).catch(console.error);
     }, []);
+
+    const fetchEntityTypesData = async () => {
+        try {
+            const types = await fetchEntityTypes();
+            setEntityTypes(types);
+            const options = await getEntityTypeOptions();
+            setTypeOptions(options);
+            const orderMap = await getEntityTypeOrderMap();
+            setTypeOrderMap(orderMap);
+            // Définir le premier type comme défaut si disponible
+            if (options.length > 0) {
+                // Préférer 'service' s'il existe, sinon utiliser le premier type
+                const serviceType = options.find(opt => opt.value === 'service');
+                const defaultType = serviceType ? 'service' : options[0].value;
+                const currentTypeExists = formData.type && options.some(opt => opt.value === formData.type);
+                if (!formData.type || !currentTypeExists) {
+                    setFormData(prev => ({ ...prev, type: defaultType }));
+                }
+            }
+        } catch (err) {
+            console.error('Error fetching entity types:', err);
+        }
+    };
 
     const fetchEntities = async () => {
         try {
@@ -50,7 +94,7 @@ const EntitiesList = ({ profile }) => {
             setEntities(organizedEntities);
         } catch (err) {
             console.error('Error fetching entities:', err);
-            setError('Erreur lors du chargement des services : ' + (err.message || err));
+            setError('Erreur lors du chargement des entités : ' + (err.message || err));
         } finally {
             setLoading(false);
         }
@@ -64,9 +108,12 @@ const EntitiesList = ({ profile }) => {
 
         // Trier les entités sans parent par type puis nom
         withoutParent.sort((a, b) => {
-            const typeOrder = { 'national': 1, 'province': 2, 'commune': 3, 'service': 4 };
-            if (typeOrder[a.type] !== typeOrder[b.type]) {
-                return typeOrder[a.type] - typeOrder[b.type];
+            // Utiliser typeOrderMap si disponible, sinon utiliser un ordre par défaut
+            const defaultOrder = { 'national': 1, 'province': 2, 'commune': 3, 'service': 4 };
+            const orderA = typeOrderMap[a.type] !== undefined ? typeOrderMap[a.type] : (defaultOrder[a.type] || 999);
+            const orderB = typeOrderMap[b.type] !== undefined ? typeOrderMap[b.type] : (defaultOrder[b.type] || 999);
+            if (orderA !== orderB) {
+                return orderA - orderB;
             }
             return a.name.localeCompare(b.name);
         });
@@ -131,7 +178,7 @@ const EntitiesList = ({ profile }) => {
 
             if (error) throw error;
 
-            setSuccess('Service mis à jour avec succès');
+            setSuccess('Entité mise à jour avec succès');
             setShowForm(false);
             setEditingEntity(null);
             resetForm();
@@ -141,26 +188,60 @@ const EntitiesList = ({ profile }) => {
         }
     };
 
-    const handleDeleteEntity = async (entityId) => {
-        // Vérifier si le service a des enfants
-        const hasChildren = entities.some(e => e.parent_id === entityId);
-        
-        let confirmMessage = 'Êtes-vous sûr de vouloir supprimer ce service ? Cette action est irréversible.';
-        if (hasChildren) {
-            confirmMessage += '\n\n⚠️ ATTENTION : Ce service a des services enfants. Ils deviendront orphelins (sans parent) après la suppression.';
-        }
+    const handleDeleteEntity = (entityId) => {
+        const entity = entities.find(e => e.id === entityId);
+        setEntityToDelete({ id: entityId, entity });
+        setShowDeleteConfirm(true);
+    };
 
-        if (!window.confirm(confirmMessage)) {
-            return;
-        }
+    const confirmDeleteEntity = async () => {
+        if (!entityToDelete) return;
+
+        const hasChildren = entities.some(e => e.parent_id === entityToDelete.id);
 
         try {
+            // Vérifier s'il y a des audiences liées à ce service
+            const { data: audiences, error: audienceCheckError } = await supabase
+                .from('audience_requests')
+                .select('id')
+                .eq('service_id', entityToDelete.id)
+                .limit(1);
+
+            if (audienceCheckError) {
+                console.warn('Erreur lors de la vérification des audiences:', audienceCheckError);
+            }
+
+            if (audiences && audiences.length > 0) {
+                setError(`Impossible de supprimer cette entité : ${audiences.length} demande(s) d'audience y sont liée(s). Vous devez d'abord supprimer ou réassigner ces audiences.`);
+                setShowDeleteConfirm(false);
+                setEntityToDelete(null);
+                return;
+            }
+
+            // Vérifier s'il y a des profils liés à cette entité
+            const { data: profiles, error: profileCheckError } = await supabase
+                .from('profiles')
+                .select('id')
+                .eq('entity_id', entityToDelete.id)
+                .limit(1);
+
+            if (profileCheckError) {
+                console.warn('Erreur lors de la vérification des profils:', profileCheckError);
+            }
+
+            if (profiles && profiles.length > 0) {
+                setError(`Impossible de supprimer cette entité : ${profiles.length} utilisateur(s) y sont assigné(s). Vous devez d'abord réassigner ces utilisateurs.`);
+                setShowDeleteConfirm(false);
+                setEntityToDelete(null);
+                return;
+            }
+
             // D'abord, mettre à jour les services enfants pour enlever leur parent_id
             if (hasChildren) {
                 const { error: updateError } = await supabase
                     .from('entities')
                     .update({ parent_id: null })
-                    .eq('parent_id', entityId);
+                    .eq('parent_id', entityToDelete.id);
 
                 if (updateError) {
                     console.warn('Erreur lors de la mise à jour des services enfants:', updateError);
@@ -171,23 +252,46 @@ const EntitiesList = ({ profile }) => {
             const { error } = await supabase
                 .from('entities')
                 .delete()
-                .eq('id', entityId);
+                .eq('id', entityToDelete.id);
 
             if (error) throw error;
 
-            setSuccess(hasChildren 
-                ? 'Service supprimé avec succès. Les services enfants sont maintenant orphelins.'
-                : 'Service supprimé avec succès');
+            setSuccess(hasChildren
+                ? 'Entité supprimée avec succès. Les entités enfants sont maintenant orphelines.'
+                : 'Entité supprimée avec succès');
+            setShowDeleteConfirm(false);
+            setEntityToDelete(null);
             fetchEntities();
         } catch (err) {
-            setError('Erreur lors de la suppression : ' + err.message);
+            // Message d'erreur plus explicite
+            let errorMessage = 'Erreur lors de la suppression : ' + err.message;
+
+            if (err.message.includes('foreign key constraint')) {
+                if (err.message.includes('audience_requests')) {
+                    errorMessage = 'Impossible de supprimer cette entité : des demandes d\'audience y sont liées. Vous devez d\'abord supprimer ou réassigner ces audiences.';
+                } else if (err.message.includes('profiles')) {
+                    errorMessage = 'Impossible de supprimer cette entité : des utilisateurs y sont assignés. Vous devez d\'abord réassigner ces utilisateurs.';
+                } else {
+                    errorMessage = 'Impossible de supprimer cette entité : elle est utilisée ailleurs dans le système.';
+                }
+            }
+
+            setError(errorMessage);
+            setShowDeleteConfirm(false);
+            setEntityToDelete(null);
         }
     };
 
     const resetForm = () => {
+        // Utiliser le premier type disponible ou 'service' par défaut
+        let defaultType = 'service';
+        if (typeOptions.length > 0) {
+            const serviceType = typeOptions.find(opt => opt.value === 'service');
+            defaultType = serviceType ? 'service' : typeOptions[0].value;
+        }
         setFormData({
             name: '',
-            type: 'service',
+            type: defaultType,
             parent_id: '',
         });
     };
@@ -196,7 +300,7 @@ const EntitiesList = ({ profile }) => {
         setEditingEntity(entity);
         setFormData({
             name: entity.name || '',
-            type: entity.type || 'service',
+            type: entity.type || (typeOptions.length > 0 ? typeOptions[0].value : 'service'),
             parent_id: entity.parent_id || '',
         });
         setShowForm(true);
@@ -208,40 +312,48 @@ const EntitiesList = ({ profile }) => {
         setShowForm(true);
     };
 
-    const getTypeLabel = (type) => {
-        const labels = {
-            'national': 'National',
-            'province': 'Province',
-            'commune': 'Commune',
-            'service': 'Service'
-        };
-        return labels[type] || type;
+    const getTypeLabel = (typeCode) => {
+        if (!typeCode) return typeCode;
+        const type = entityTypes.find(t => t.code === typeCode);
+        return type ? type.name : typeCode;
     };
 
-    const getTypeColor = (type) => {
-        switch (type) {
-            case 'national':
-                return 'bg-purple-100 text-purple-800';
-            case 'province':
-                return 'bg-blue-100 text-blue-800';
-            case 'commune':
-                return 'bg-green-100 text-green-800';
-            case 'service':
-                return 'bg-orange-100 text-orange-800';
-            default:
-                return 'bg-gray-100 text-gray-800';
+    const getTypeColor = async (typeCode) => {
+        if (!typeCode) return 'bg-gray-100 text-gray-800';
+        return await getEntityTypeColorService(typeCode);
+    };
+
+    // Fonction synchrone pour getTypeColor (utilisée dans le rendu)
+    const getTypeColorSync = (typeCode) => {
+        if (!typeCode) return 'bg-gray-100 text-gray-800';
+        const type = entityTypes.find(t => t.code === typeCode);
+        if (type && type.color) {
+            const colorMap = {
+                'purple': 'bg-purple-100 text-purple-800',
+                'blue': 'bg-blue-100 text-blue-800',
+                'green': 'bg-green-100 text-green-800',
+                'orange': 'bg-orange-100 text-orange-800',
+                'red': 'bg-red-100 text-red-800',
+                'yellow': 'bg-yellow-100 text-yellow-800',
+                'teal': 'bg-teal-100 text-teal-800',
+                'indigo': 'bg-indigo-100 text-indigo-800',
+                'pink': 'bg-pink-100 text-pink-800',
+                'gray': 'bg-gray-100 text-gray-800',
+            };
+            return colorMap[type.color] || 'bg-gray-100 text-gray-800';
         }
+        // Couleurs par défaut
+        const defaultColors = {
+            'national': 'bg-purple-100 text-purple-800',
+            'province': 'bg-blue-100 text-blue-800',
+            'commune': 'bg-green-100 text-green-800',
+            'service': 'bg-orange-100 text-orange-800',
+        };
+        return defaultColors[typeCode] || 'bg-gray-100 text-gray-800';
     };
 
-    const typeOptions = [
-        { value: 'national', label: 'National' },
-        { value: 'province', label: 'Province' },
-        { value: 'commune', label: 'Commune' },
-        { value: 'service', label: 'Service' }
-    ];
-
-    // Vérifier si l'utilisateur est admin
-    const isAdmin = profile?.role === 'admin_national' || profile?.role === 'admin_provincial';
+    // Vérifier si l'utilisateur est admin (dynamique)
+    const isAdmin = isAdminRoleSync(profile?.role, rolesCache);
 
     if (!isAdmin) {
         return (
@@ -256,20 +368,28 @@ const EntitiesList = ({ profile }) => {
     return (
         <div className="p-6">
             <div className="flex justify-between items-center mb-6">
-                <h1 className="text-2xl font-bold text-gray-800">Gestion des Services</h1>
+                <div>
+                    <h1 className="text-2xl font-bold text-gray-800">Gestion des Entités</h1>
+                    <p className="text-sm text-gray-600 mt-1">
+                        Créez et gérez les entités : National, Province, Commune, Service
+                    </p>
+                </div>
                 <button
                     onClick={openCreateForm}
                     className="bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary-dark transition-colors"
                 >
-                    <i className="fas fa-plus mr-2"></i> Nouveau Service
+                    <i className="fas fa-plus mr-2"></i> Nouvelle Entité
                 </button>
             </div>
 
-            {error && (
-                <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-                    {error}
-                </div>
-            )}
+            <ErrorModal
+                isOpen={!!error}
+                title="Erreur"
+                message={error}
+                type="error"
+                onClose={() => setError('')}
+                buttonText="Fermer"
+            />
 
             {success && (
                 <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
@@ -284,7 +404,7 @@ const EntitiesList = ({ profile }) => {
                         <div className="p-6">
                             <div className="flex justify-between items-center mb-6 border-b pb-4">
                                 <h2 className="text-xl font-bold text-gray-800">
-                                    {editingEntity ? 'Modifier le service' : 'Nouveau Service'}
+                                    {editingEntity ? 'Modifier l\'entité' : 'Nouvelle Entité'}
                                 </h2>
                                 <button
                                     onClick={() => {
@@ -302,7 +422,7 @@ const EntitiesList = ({ profile }) => {
                                 <div className="space-y-4">
                                     <div>
                                         <label className="block text-sm font-medium text-gray-700 mb-1">
-                                            Nom du service *
+                                            Nom de l'entité *
                                         </label>
                                         <input
                                             type="text"
@@ -355,7 +475,7 @@ const EntitiesList = ({ profile }) => {
                                         </select>
                                         <p className="text-xs text-gray-500 mt-1">
                                             <i className="fas fa-info-circle mr-1"></i>
-                                            Sélectionnez un service parent pour créer une hiérarchie. 
+                                            Sélectionnez un service parent pour créer une hiérarchie.
                                             {parentEntities.length === 0 && (
                                                 <span className="text-orange-600 font-medium">
                                                     {' '}Créez d'abord un service pour qu'il apparaisse comme parent possible.
@@ -365,7 +485,7 @@ const EntitiesList = ({ profile }) => {
                                         {parentEntities.length > 0 && (
                                             <div className="mt-2 p-2 bg-blue-50 rounded text-xs text-blue-700">
                                                 <i className="fas fa-lightbulb mr-1"></i>
-                                                <strong>Astuce :</strong> Les services sont organisés par hiérarchie dans le tableau. 
+                                                <strong>Astuce :</strong> Les services sont organisés par hiérarchie dans le tableau.
                                                 Créez d'abord les services de niveau supérieur, puis leurs sous-services.
                                             </div>
                                         )}
@@ -397,8 +517,46 @@ const EntitiesList = ({ profile }) => {
                 </div>
             )}
 
+            {/* Modal de confirmation de suppression */}
+            <ConfirmModal
+                isOpen={showDeleteConfirm}
+                title="Confirmer la suppression"
+                type="danger"
+                onConfirm={confirmDeleteEntity}
+                onClose={() => {
+                    setShowDeleteConfirm(false);
+                    setEntityToDelete(null);
+                }}
+                confirmText="Supprimer"
+                cancelText="Annuler"
+                message={
+                    entityToDelete ? (
+                        <>
+                            <p className="text-gray-700 mb-3">
+                                Êtes-vous sûr de vouloir supprimer le service <strong>"{entityToDelete.entity?.name}"</strong> ?
+                            </p>
+                            {entities.some(e => e.parent_id === entityToDelete.id) ? (
+                                <div className="p-3 bg-orange-50 border border-orange-200 rounded-lg mb-3">
+                                    <p className="text-sm text-orange-800">
+                                        <i className="fas fa-exclamation-triangle mr-2"></i>
+                                        <strong>⚠️ ATTENTION :</strong> Ce service a des services enfants.
+                                        Ils deviendront orphelins (sans parent) après la suppression.
+                                    </p>
+                                </div>
+                            ) : null}
+                            <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
+                                <p className="text-sm text-red-800">
+                                    <i className="fas fa-info-circle mr-2"></i>
+                                    <strong>Cette action est irréversible.</strong> Le service sera définitivement supprimé.
+                                </p>
+                            </div>
+                        </>
+                    ) : ''
+                }
+            />
+
             {/* Liste des services */}
-            <div className="bg-white rounded-xl shadow-md overflow-hidden">
+            <div className="bg-white rounded-xl shadow-md overflow-hidden overflow-x-auto">
                 {loading ? (
                     <div className="p-8 text-center text-gray-500">Chargement...</div>
                 ) : (
@@ -431,7 +589,7 @@ const EntitiesList = ({ profile }) => {
                                             {entity.name}
                                         </td>
                                         <td className="p-4">
-                                            <span className={`px-2 py-1 rounded-full text-xs font-semibold ${getTypeColor(entity.type)}`}>
+                                            <span className={`px-2 py-1 rounded-full text-xs font-semibold ${getTypeColorSync(entity.type)}`}>
                                                 {getTypeLabel(entity.type)}
                                             </span>
                                         </td>
@@ -449,7 +607,7 @@ const EntitiesList = ({ profile }) => {
                                             )}
                                         </td>
                                         <td className="p-4 text-gray-600">
-                                            {entity.created_at 
+                                            {entity.created_at
                                                 ? new Date(entity.created_at).toLocaleDateString('fr-FR')
                                                 : '-'}
                                         </td>

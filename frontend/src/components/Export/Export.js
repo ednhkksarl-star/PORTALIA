@@ -1,14 +1,19 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { supabase } from '../../services/supabase';
-import { generateMissionPDF } from '../../services/pdfService';
+import { isAdminRoleSync, fetchRoles, canSeeAllData, belongsToUser, audienceBelongsToUser } from '../../services/roleService';
+// import { generateMissionPDF } from '../../services/pdfService'; // Module désactivé
 
-const Export = () => {
+const Export = ({ profile }) => {
+  const [rolesCache, setRolesCache] = useState([]);
+
+  useEffect(() => {
+    fetchRoles().then(setRolesCache).catch(console.error);
+  }, []);
   const [loading, setLoading] = useState({ 
     csvVisitors: false, 
-    csvMail: false, 
-    csvMissions: false, 
+    // csvMissions: false, // Module désactivé
     db: false, 
-    pdfMissions: false 
+    // pdfMissions: false // Module désactivé
   });
   const [message, setMessage] = useState({ type: '', text: '' });
 
@@ -17,18 +22,31 @@ const Export = () => {
     setLoading({ ...loading, csvVisitors: true });
     setMessage({ type: '', text: '' });
     try {
-      const { data, error } = await supabase
+      // Vérifier si l'utilisateur peut voir toutes les données
+      const canSeeAll = canSeeAllData(profile, rolesCache);
+
+      let query = supabase
         .from('visitors')
         .select('*')
         .order('created_at', { ascending: false });
 
+      const { data, error } = await query;
+
       if (error) throw error;
+
+      // Filtrer par hôte si ce n'est pas un admin
+      let filteredData = data || [];
+      if (!canSeeAll && profile) {
+        filteredData = filteredData.filter(visitor => belongsToUser(visitor, profile, rolesCache));
+      }
+
+      const dataToExport = filteredData;
 
       // Convertir en CSV
       const headers = ['Nom Complet', 'Société', 'Type Pièce', 'Numéro Pièce', 'Hôte', 'Motif', 'Statut', 'Heure Arrivée', 'Heure Départ', 'Date Création'];
       const csvRows = [
         headers.join(','),
-        ...data.map(visitor => [
+        ...dataToExport.map(visitor => [
           `"${visitor.full_name || ''}"`,
           `"${visitor.company || ''}"`,
           `"${visitor.id_type || ''}"`,
@@ -53,7 +71,7 @@ const Export = () => {
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
 
-      setMessage({ type: 'success', text: `Export CSV réussi ! ${data.length} visiteurs exportés.` });
+      setMessage({ type: 'success', text: `Export CSV réussi ! ${dataToExport.length} visiteurs exportés.` });
     } catch (error) {
       console.error('Erreur export CSV visiteurs:', error);
       setMessage({ type: 'error', text: 'Erreur lors de l\'export CSV des visiteurs : ' + error.message });
@@ -62,131 +80,114 @@ const Export = () => {
     }
   };
 
-  // Export CSV des courriers
-  const handleExportCSVMail = async () => {
-    setLoading({ ...loading, csvMail: true });
-    setMessage({ type: '', text: '' });
-    try {
-      const { data, error } = await supabase
-        .from('mail_entries')
-        .select('*')
-        .order('created_at', { ascending: false });
+  // Export CSV des missions (désactivé - conservé en commentaire)
+  // const handleExportCSVMissions = async () => {
+  //   setLoading({ ...loading, csvMissions: true });
+  //   setMessage({ type: '', text: '' });
+  //   try {
+  //     const { data, error } = await supabase
+  //       .from('missions')
+  //       .select(`
+  //         *,
+  //         agent:agent_id (
+  //           full_name,
+  //           email
+  //         )
+  //       `)
+  //       .order('created_at', { ascending: false });
 
-      if (error) throw error;
+  //     if (error) throw error;
 
-      // Convertir en CSV
-      const headers = ['Référence', 'Type', 'Classification', 'Objet', 'Expéditeur', 'Destinataire', 'Statut', 'Date Création'];
-      const csvRows = [
-        headers.join(','),
-        ...data.map(mail => [
-          `"${mail.reference_number || ''}"`,
-          `"${mail.type === 'incoming' ? 'Entrant' : 'Sortant'}"`,
-          `"${mail.classification || ''}"`,
-          `"${mail.subject || ''}"`,
-          `"${mail.sender || ''}"`,
-          `"${mail.recipient || ''}"`,
-          `"${mail.status || ''}"`,
-          `"${mail.created_at ? new Date(mail.created_at).toLocaleString('fr-FR') : ''}"`,
-        ].join(','))
-      ];
+  //     // Convertir en CSV
+  //     const headers = ['Agent', 'Objectif', 'Localisations', 'Date Début', 'Date Fin', 'Statut', 'Classification', 'Niveau Risque', 'Budget Estimé', 'Date Création'];
+  //     const csvRows = [
+  //       headers.join(','),
+  //       ...data.map(mission => [
+  //         `"${mission.agent?.full_name || mission.agent?.email || 'N/A'}"`,
+  //         `"${mission.objective || ''}"`,
+  //         `"${Array.isArray(mission.locations) ? mission.locations.join('; ') : ''}"`,
+  //         `"${mission.start_date || ''}"`,
+  //         `"${mission.end_date || ''}"`,
+  //         `"${mission.status || ''}"`,
+  //         `"${mission.classification || ''}"`,
+  //         `"${mission.risk_level || ''}"`,
+  //         `"${mission.budget_estimated || ''}"`,
+  //         `"${mission.created_at ? new Date(mission.created_at).toLocaleString('fr-FR') : ''}"`,
+  //       ].join(','))
+  //     ];
 
-      const csvContent = csvRows.join('\n');
-      const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `courriers_${new Date().toISOString().split('T')[0]}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
+  //     const csvContent = csvRows.join('\n');
+  //     const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
+  //     const url = window.URL.createObjectURL(blob);
+  //     const link = document.createElement('a');
+  //     link.href = url;
+  //     link.setAttribute('download', `missions_${new Date().toISOString().split('T')[0]}.csv`);
+  //     document.body.appendChild(link);
+  //     link.click();
+  //     document.body.removeChild(link);
+  //     window.URL.revokeObjectURL(url);
 
-      setMessage({ type: 'success', text: `Export CSV réussi ! ${data.length} courriers exportés.` });
-    } catch (error) {
-      console.error('Erreur export CSV courriers:', error);
-      setMessage({ type: 'error', text: 'Erreur lors de l\'export CSV des courriers : ' + error.message });
-    } finally {
-      setLoading({ ...loading, csvMail: false });
-    }
-  };
-
-  // Export CSV des missions
-  const handleExportCSVMissions = async () => {
-    setLoading({ ...loading, csvMissions: true });
-    setMessage({ type: '', text: '' });
-    try {
-      const { data, error } = await supabase
-        .from('missions')
-        .select(`
-          *,
-          agent:agent_id (
-            full_name,
-            email
-          )
-        `)
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-
-      // Convertir en CSV
-      const headers = ['Agent', 'Objectif', 'Localisations', 'Date Début', 'Date Fin', 'Statut', 'Classification', 'Niveau Risque', 'Budget Estimé', 'Date Création'];
-      const csvRows = [
-        headers.join(','),
-        ...data.map(mission => [
-          `"${mission.agent?.full_name || mission.agent?.email || 'N/A'}"`,
-          `"${mission.objective || ''}"`,
-          `"${Array.isArray(mission.locations) ? mission.locations.join('; ') : ''}"`,
-          `"${mission.start_date || ''}"`,
-          `"${mission.end_date || ''}"`,
-          `"${mission.status || ''}"`,
-          `"${mission.classification || ''}"`,
-          `"${mission.risk_level || ''}"`,
-          `"${mission.budget_estimated || ''}"`,
-          `"${mission.created_at ? new Date(mission.created_at).toLocaleString('fr-FR') : ''}"`,
-        ].join(','))
-      ];
-
-      const csvContent = csvRows.join('\n');
-      const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `missions_${new Date().toISOString().split('T')[0]}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
-
-      setMessage({ type: 'success', text: `Export CSV réussi ! ${data.length} missions exportées.` });
-    } catch (error) {
-      console.error('Erreur export CSV missions:', error);
-      setMessage({ type: 'error', text: 'Erreur lors de l\'export CSV des missions : ' + error.message });
-    } finally {
-      setLoading({ ...loading, csvMissions: false });
-    }
-  };
+  //     setMessage({ type: 'success', text: `Export CSV réussi ! ${data.length} missions exportées.` });
+  //   } catch (error) {
+  //     console.error('Erreur export CSV missions:', error);
+  //     setMessage({ type: 'error', text: 'Erreur lors de l\'export CSV des missions : ' + error.message });
+  //   } finally {
+  //     setLoading({ ...loading, csvMissions: false });
+  //   }
+  // };
 
   // Export Base de Données (JSON pour l'instant, car Supabase ne permet pas d'exporter directement)
   const handleExportDatabase = async () => {
     setLoading({ ...loading, db: true });
     setMessage({ type: '', text: '' });
     try {
+      // Vérifier si l'utilisateur peut voir toutes les données
+      const canSeeAll = canSeeAllData(profile, rolesCache);
+
+      // Préparer les requêtes
+      let visitorsQuery = supabase.from('visitors').select('*');
+      let audiencesQuery = supabase.from('audience_requests').select('*');
+      
+      // Filtrer par hôte si ce n'est pas un admin
+      if (!canSeeAll && profile?.id) {
+        audiencesQuery = audiencesQuery.eq('host_id', profile.id);
+      }
+
       // Exporter toutes les données principales en JSON
-      const [visitors, mail, missions, profiles, entities] = await Promise.all([
-        supabase.from('visitors').select('*'),
-        supabase.from('mail_entries').select('*'),
-        supabase.from('missions').select('*'),
+      const [visitors, audiences, profiles, entities] = await Promise.all([
+        visitorsQuery,
+        audiencesQuery,
+        // supabase.from('missions').select('*'), // Module désactivé
         supabase.from('profiles').select('*'),
         supabase.from('entities').select('*'),
       ]);
+
+      // Filtrer les visiteurs côté client si nécessaire
+      let filteredVisitors = visitors.data || [];
+      if (!canSeeAll && profile?.id) {
+        filteredVisitors = filteredVisitors.filter(visitor => {
+          if (visitor.host_id) {
+            return visitor.host_id === profile.id;
+          }
+          const hostNameMatch = visitor.host_name && profile.full_name && 
+            visitor.host_name.toLowerCase().includes(profile.full_name.toLowerCase());
+          return hostNameMatch;
+        });
+      }
+
+      // Double vérification pour les audiences
+      let filteredAudiences = audiences.data || [];
+      if (!canSeeAll && profile) {
+        filteredAudiences = filteredAudiences.filter(audience => audienceBelongsToUser(audience, profile, rolesCache));
+      }
 
       const exportData = {
         export_date: new Date().toISOString(),
         version: '1.0.0',
         data: {
-          visitors: visitors.data || [],
-          mail_entries: mail.data || [],
-          missions: missions.data || [],
+          visitors: filteredVisitors,
+          audiences: filteredAudiences,
+          // missions: missions.data || [], // Module désactivé
           profiles: profiles.data || [],
           entities: entities.data || [],
         },
@@ -198,7 +199,7 @@ const Export = () => {
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `backup_corviax_${new Date().toISOString().split('T')[0]}.json`);
+      link.setAttribute('download', `backup_portalia_${new Date().toISOString().split('T')[0]}.json`);
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
@@ -216,61 +217,61 @@ const Export = () => {
     }
   };
 
-  // Générer tous les ordres de mission en PDF
-  const handleGenerateAllMissionsPDF = async () => {
-    if (!window.confirm('Générer les ordres de mission PDF pour toutes les missions approuvées ?\nCela peut prendre du temps.')) {
-      return;
-    }
+  // Générer tous les ordres de mission en PDF (désactivé - conservé en commentaire)
+  // const handleGenerateAllMissionsPDF = async () => {
+  //   if (!window.confirm('Générer les ordres de mission PDF pour toutes les missions approuvées ?\nCela peut prendre du temps.')) {
+  //     return;
+  //   }
 
-    setLoading({ ...loading, pdfMissions: true });
-    setMessage({ type: '', text: '' });
+  //   setLoading({ ...loading, pdfMissions: true });
+  //   setMessage({ type: '', text: '' });
 
-    try {
-      // Récupérer toutes les missions approuvées
-      const { data: missions, error } = await supabase
-        .from('missions')
-        .select(`
-          *,
-          agent:agent_id (
-            full_name,
-            email
-          )
-        `)
-        .eq('status', 'approved')
-        .order('created_at', { ascending: false });
+  //   try {
+  //     // Récupérer toutes les missions approuvées
+  //     const { data: missions, error } = await supabase
+  //       .from('missions')
+  //       .select(`
+  //         *,
+  //         agent:agent_id (
+  //           full_name,
+  //           email
+  //         )
+  //       `)
+  //       .eq('status', 'approved')
+  //       .order('created_at', { ascending: false });
 
-      if (error) throw error;
+  //     if (error) throw error;
 
-      if (!missions || missions.length === 0) {
-        setMessage({ type: 'info', text: 'Aucune mission approuvée à générer.' });
-        return;
-      }
+  //     if (!missions || missions.length === 0) {
+  //       setMessage({ type: 'info', text: 'Aucune mission approuvée à générer.' });
+  //       return;
+  //     }
 
-      let successCount = 0;
-      let errorCount = 0;
+  //     let successCount = 0;
+  //     let errorCount = 0;
 
-      for (const mission of missions) {
-        try {
-          // Générer le PDF avec la fonction du service
-          await generateMissionPDF(mission, mission.agent);
-          successCount++;
-        } catch (error) {
-          console.error(`Erreur pour la mission ${mission.id}:`, error);
-          errorCount++;
-        }
-      }
+  //     for (const mission of missions) {
+  //       try {
+  //         // Générer le PDF avec la fonction du service
+  //         await generateMissionPDF(mission, mission.agent);
+  //         successCount++;
+  //       } catch (error) {
+  //         console.error(`Erreur pour la mission ${mission.id}:`, error);
+  //         errorCount++;
+  //       }
+  //     }
 
-      setMessage({
-        type: successCount > 0 ? 'success' : 'error',
-        text: `Génération terminée: ${successCount} PDF généré(s), ${errorCount} erreur(s)`,
-      });
-    } catch (error) {
-      console.error('Erreur génération PDF missions:', error);
-      setMessage({ type: 'error', text: 'Erreur lors de la génération des PDF : ' + error.message });
-    } finally {
-      setLoading({ ...loading, pdfMissions: false });
-    }
-  };
+  //     setMessage({
+  //       type: successCount > 0 ? 'success' : 'error',
+  //       text: `Génération terminée: ${successCount} PDF généré(s), ${errorCount} erreur(s)`,
+  //     });
+  //   } catch (error) {
+  //     console.error('Erreur génération PDF missions:', error);
+  //     setMessage({ type: 'error', text: 'Erreur lors de la génération des PDF : ' + error.message });
+  //   } finally {
+  //     setLoading({ ...loading, pdfMissions: false });
+  //   }
+  // };
 
   return (
     <div className="p-8 bg-background min-h-screen">
@@ -307,34 +308,8 @@ const Export = () => {
             </button>
           </div>
 
-          {/* Export CSV Courriers */}
-          <div className="bg-white rounded-lg shadow-lg p-6">
-            <div className="flex items-center mb-4">
-              <i className="fas fa-file-csv text-3xl text-primary mr-4"></i>
-              <div>
-                <h2 className="text-xl font-semibold text-gray-800">Export CSV Courriers</h2>
-                <p className="text-sm text-gray-500">Exporter tous les courriers en format CSV</p>
-              </div>
-            </div>
-            <button
-              onClick={handleExportCSVMail}
-              disabled={loading.csvMail}
-              className="w-full px-6 py-3 bg-primary text-white rounded-lg font-medium hover:bg-primary-dark transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {loading.csvMail ? (
-                <>
-                  <i className="fas fa-spinner fa-spin mr-2"></i>Export en cours...
-                </>
-              ) : (
-                <>
-                  <i className="fas fa-download mr-2"></i>Exporter CSV Courriers
-                </>
-              )}
-            </button>
-          </div>
-
-          {/* Export CSV Missions */}
-          <div className="bg-white rounded-lg shadow-lg p-6">
+          {/* Export CSV Missions (désactivé - conservé en commentaire) */}
+          {/* <div className="bg-white rounded-lg shadow-lg p-6">
             <div className="flex items-center mb-4">
               <i className="fas fa-file-csv text-3xl text-primary mr-4"></i>
               <div>
@@ -357,7 +332,7 @@ const Export = () => {
                 </>
               )}
             </button>
-          </div>
+          </div> */}
 
           {/* Export Base de Données */}
           <div className="bg-white rounded-lg shadow-lg p-6">
@@ -385,8 +360,8 @@ const Export = () => {
             </button>
           </div>
 
-          {/* Générer Toutes les Missions PDF */}
-          <div className="bg-white rounded-lg shadow-lg p-6 md:col-span-2">
+          {/* Générer Toutes les Missions PDF (désactivé - conservé en commentaire) */}
+          {/* <div className="bg-white rounded-lg shadow-lg p-6 md:col-span-2">
             <div className="flex items-center mb-4">
               <i className="fas fa-file-pdf text-3xl text-primary mr-4"></i>
               <div>
@@ -411,7 +386,7 @@ const Export = () => {
                 </>
               )}
             </button>
-          </div>
+          </div> */}
         </div>
 
         {message.text && (

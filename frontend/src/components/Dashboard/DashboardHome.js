@@ -1,96 +1,232 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../services/supabase';
+import { 
+    isAdminRoleSync, 
+    fetchRoles, 
+    canSeeAllData,
+    belongsToUser,
+    audienceBelongsToUser
+} from '../../services/roleService';
 
-const DashboardHome = () => {
+const DashboardHome = ({ profile }) => {
     const [stats, setStats] = useState({
         visitorsToday: 0,
         visitorsPresent: 0,
-        mailIncoming: 0,
-        mailOutgoing: 0,
+        totalAudiences: 0,
+        audiencesPending: 0,
+        audiencesConfirmed: 0,
+        audiencesCheckedIn: 0,
+        audiencesDeclined: 0,
+        audiencesCompleted: 0,
     });
     const [recentActivities, setRecentActivities] = useState([]);
     const [loading, setLoading] = useState(true);
     const [activitiesLoading, setActivitiesLoading] = useState(true);
+    const [rolesCache, setRolesCache] = useState([]);
 
     useEffect(() => {
-        fetchStats();
-        fetchRecentActivities();
+        // Initialiser le cache des rôles s'il n'est pas déjà chargé
+        fetchRoles().then(data => {
+            if (data && data.length > 0) {
+                setRolesCache(data);
+            }
+        }).catch(console.error);
     }, []);
 
+    useEffect(() => {
+        if (profile) {
+            fetchStats();
+            fetchRecentActivities();
+        } else {
+            setLoading(false);
+            setActivitiesLoading(false);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [profile, rolesCache]);
+
     const fetchStats = async () => {
+        if (!profile) return;
         try {
             setLoading(true);
             const today = new Date().toISOString().split('T')[0];
 
-            // Visitors Today
-            const { count: visitorsToday } = await supabase
+            // Visitors Today - Inclure les visiteurs créés aujourd'hui, programmés aujourd'hui, ou présents
+            const todayStart = `${today}T00:00:00`;
+            const todayEnd = `${today}T23:59:59`;
+
+            // Vérifier si l'utilisateur peut voir toutes les données (statistiques globales)
+            const canSeeAll = canSeeAllData(profile, rolesCache);
+
+            // Récupérer tous les visiteurs pour filtrer en JavaScript
+            const { data: allVisitors } = await supabase
                 .from('visitors')
-                .select('*', { count: 'exact', head: true })
-                .gte('created_at', `${today}T00:00:00`)
-                .lte('created_at', `${today}T23:59:59`);
+                .select('id, created_at, scheduled_date, status, check_in_time, host_id, host_name');
 
-            // Visitors Present
-            const { count: visitorsPresent } = await supabase
-                .from('visitors')
-                .select('*', { count: 'exact', head: true })
-                .eq('status', 'present');
+            // Filtrer en JavaScript pour inclure :
+            // 1. Visiteurs créés aujourd'hui
+            // 2. Visiteurs programmés aujourd'hui
+            // 3. Visiteurs présents (peu importe quand créés, s'ils sont présents aujourd'hui)
+            // 4. Filtrer par hôte si ce n'est pas un admin
+            const visitorsToday = allVisitors?.filter(v => {
+                // Filtrage par hôte
+                if (!canSeeAll && profile) {
+                    if (!belongsToUser(v, profile, rolesCache)) return false;
+                }
 
-            // Mail Incoming Today (or Total pending, depending on requirement. Let's do Today for now as per "KPIs visiteurs (jour...) et courriers")
-            // Actually user said "KPIs visiteurs (jour, présents) et courriers (entrants/sortants)".
-            // Let's fetch total pending or today's count. Let's do Today's count for activity.
-            const { count: mailIncoming } = await supabase
-                .from('mail_entries')
-                .select('*', { count: 'exact', head: true })
-                .eq('type', 'incoming')
-                .gte('created_at', `${today}T00:00:00`);
+                // Filtrage par date
+                const createdToday = v.created_at && v.created_at >= todayStart && v.created_at <= todayEnd;
+                const scheduledToday = v.scheduled_date === today;
+                // Inclure tous les visiteurs présents (même créés hier)
+                const presentToday = v.status === 'present';
+                return createdToday || scheduledToday || presentToday;
+            }).length || 0;
 
-            const { count: mailOutgoing } = await supabase
-                .from('mail_entries')
-                .select('*', { count: 'exact', head: true })
-                .eq('type', 'outgoing')
-                .gte('created_at', `${today}T00:00:00`);
+            // Visitors Present - Filtrer par hôte si nécessaire
+            let visitorsPresent = 0;
+            if (!canSeeAll && profile) {
+                // Récupérer tous les visiteurs présents et filtrer en JavaScript
+                const { data: allPresentVisitors } = await supabase
+                    .from('visitors')
+                    .select('id, host_id, host_name')
+                    .eq('status', 'present');
 
-            setStats({
-                visitorsToday: visitorsToday || 0,
-                visitorsPresent: visitorsPresent || 0,
-                mailIncoming: mailIncoming || 0,
-                mailOutgoing: mailOutgoing || 0,
-            });
+                visitorsPresent = allPresentVisitors?.filter(v => belongsToUser(v, profile, rolesCache)).length || 0;
+            } else {
+                const { count } = await supabase
+                    .from('visitors')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('status', 'present');
+                visitorsPresent = count || 0;
+            }
+
+            // Audiences Statistics (remplace Missions) - Filtrer par hôte si nécessaire
+            // Pour les non-admins, filtrer par host_id OU service_id (si l'utilisateur est lié à un service)
+            if (!canSeeAll && profile?.id) {
+                // Récupérer toutes les audiences et filtrer en JavaScript
+                const { data: allAudiences } = await supabase
+                    .from('audience_requests')
+                    .select('id, host_id, service_id, service_name, status');
+
+                const filterAudiencesByHost = (audiences, statusFilter = null) => {
+                    let filtered = audiences || [];
+
+                    if (statusFilter) {
+                        filtered = filtered.filter(a => a.status === statusFilter);
+                    }
+
+                    return filtered.filter(a => audienceBelongsToUser(a, profile, rolesCache));
+                };
+
+                const totalAudiences = filterAudiencesByHost(allAudiences).length;
+                const audiencesPending = filterAudiencesByHost(allAudiences, 'pending').length;
+                const audiencesConfirmed = filterAudiencesByHost(allAudiences, 'confirmed').length;
+                const audiencesCheckedIn = filterAudiencesByHost(allAudiences, 'checked_in').length;
+                const audiencesDeclined = filterAudiencesByHost(allAudiences, 'declined').length;
+                const audiencesCompleted = filterAudiencesByHost(allAudiences, 'completed').length;
+
+                // Mettre à jour toutes les stats ensemble
+                setStats({
+                    visitorsToday,
+                    visitorsPresent,
+                    totalAudiences,
+                    audiencesPending,
+                    audiencesConfirmed,
+                    audiencesCheckedIn,
+                    audiencesDeclined,
+                    audiencesCompleted
+                });
+            } else {
+                // Admins : compter toutes les audiences
+                const { count: totalAudiences } = await supabase
+                    .from('audience_requests')
+                    .select('*', { count: 'exact', head: true });
+
+                const { count: audiencesPending } = await supabase
+                    .from('audience_requests')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('status', 'pending');
+
+                const { count: audiencesConfirmed } = await supabase
+                    .from('audience_requests')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('status', 'confirmed');
+
+                const { count: audiencesCheckedIn } = await supabase
+                    .from('audience_requests')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('status', 'checked_in');
+
+                const { count: audiencesDeclined } = await supabase
+                    .from('audience_requests')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('status', 'declined');
+
+                const { count: audiencesCompleted } = await supabase
+                    .from('audience_requests')
+                    .select('*', { count: 'exact', head: true })
+                    .eq('status', 'completed');
+
+                // Mettre à jour toutes les stats ensemble
+                setStats({
+                    visitorsToday,
+                    visitorsPresent,
+                    totalAudiences: totalAudiences || 0,
+                    audiencesPending: audiencesPending || 0,
+                    audiencesConfirmed: audiencesConfirmed || 0,
+                    audiencesCheckedIn: audiencesCheckedIn || 0,
+                    audiencesDeclined: audiencesDeclined || 0,
+                    audiencesCompleted: audiencesCompleted || 0
+                });
+            }
         } catch (error) {
             console.error('Error fetching stats:', error);
+            // Ne pas bloquer l'interface en cas d'erreur
         } finally {
             setLoading(false);
         }
     };
 
     const fetchRecentActivities = async () => {
+        if (!profile) return;
         try {
             setActivitiesLoading(true);
-            
-            // Récupérer les dernières activités (visiteurs, courriers, missions)
-            const [visitorsData, mailData, missionsData] = await Promise.all([
-                supabase
-                    .from('visitors')
-                    .select('id, full_name, status, created_at, host_name')
-                    .order('created_at', { ascending: false })
-                    .limit(5),
-                supabase
-                    .from('mail_entries')
-                    .select('id, subject, type, status, reference_number, created_at')
-                    .order('created_at', { ascending: false })
-                    .limit(5),
-                supabase
-                    .from('missions')
-                    .select('id, objective, status, created_at, agent:agent_id(full_name)')
-                    .order('created_at', { ascending: false })
-                    .limit(5),
+
+            // Vérifier si l'utilisateur peut voir toutes les données (statistiques globales)
+            const canSeeAll = canSeeAllData(profile, rolesCache);
+
+            // Préparer les requêtes
+            const { data: recentVisitors } = await supabase
+                .from('visitors')
+                .select('id, full_name, status, created_at, host_id, host_name')
+                .order('created_at', { ascending: false })
+                .limit(20);
+
+            // Récupérer toutes les audiences pour filtrer côté client avec la même logique que les statistiques
+            // Cela permet de gérer les cas où les audiences sont liées via service_id ou service_name
+            let audiencesQuery = supabase
+                .from('audience_requests')
+                .select('id, requester_name, status, created_at, service_name, host_id, service_id')
+                .order('created_at', { ascending: false })
+                .limit(50); // Récupérer plus pour filtrer après
+
+            // Ne pas filtrer dans SQL pour les non-admins, on filtrera côté client avec audienceBelongsToUser
+            // qui gère correctement host_id, service_id, et service_name
+            const [audiencesData] = await Promise.all([
+                audiencesQuery,
             ]);
 
             const activities = [];
 
             // Traiter les visiteurs
-            if (visitorsData.data) {
-                visitorsData.data.forEach(visitor => {
+            if (recentVisitors) {
+                let filteredVisitors = recentVisitors;
+
+                // Filtrer par hôte si ce n'est pas un admin
+                if (!canSeeAll && profile) {
+                    filteredVisitors = filteredVisitors.filter(visitor => belongsToUser(visitor, profile, rolesCache));
+                }
+
+                filteredVisitors.slice(0, 5).forEach(visitor => {
                     activities.push({
                         id: visitor.id,
                         type: 'visitor',
@@ -104,34 +240,25 @@ const DashboardHome = () => {
                 });
             }
 
-            // Traiter les courriers
-            if (mailData.data) {
-                mailData.data.forEach(mail => {
-                    activities.push({
-                        id: mail.id,
-                        type: 'mail',
-                        title: `Courrier ${mail.type === 'incoming' ? 'Entrant' : 'Sortant'}: ${mail.reference_number}`,
-                        description: mail.subject,
-                        status: mail.status,
-                        date: mail.created_at,
-                        icon: mail.type === 'incoming' ? 'fa-inbox' : 'fa-paper-plane',
-                        color: mail.type === 'incoming' ? 'text-orange-600' : 'text-purple-600',
-                    });
-                });
-            }
+            // Traiter les audiences
+            if (audiencesData.data) {
+                let filteredAudiences = audiencesData.data;
 
-            // Traiter les missions
-            if (missionsData.data) {
-                missionsData.data.forEach(mission => {
+                // Le filtrage par host_id a déjà été fait dans la requête, mais on s'assure avec la logique complète
+                if (!canSeeAll && profile) {
+                    filteredAudiences = filteredAudiences.filter(audience => audienceBelongsToUser(audience, profile, rolesCache));
+                }
+
+                filteredAudiences.slice(0, 5).forEach(audience => {
                     activities.push({
-                        id: mission.id,
-                        type: 'mission',
-                        title: `Ordre de Mission: ${mission.objective.substring(0, 50)}${mission.objective.length > 50 ? '...' : ''}`,
-                        description: `Agent: ${mission.agent?.full_name || 'N/A'}`,
-                        status: mission.status,
-                        date: mission.created_at,
-                        icon: 'fa-briefcase',
-                        color: 'text-teal-600',
+                        id: audience.id,
+                        type: 'audience',
+                        title: `Demande d'audience: ${audience.requester_name}`,
+                        description: `Service: ${audience.service_name || 'N/A'}`,
+                        status: audience.status,
+                        date: audience.created_at,
+                        icon: 'fa-handshake',
+                        color: audience.status === 'confirmed' ? 'text-green-600' : audience.status === 'pending' ? 'text-yellow-600' : audience.status === 'checked_in' ? 'text-blue-600' : 'text-gray-600',
                     });
                 });
             }
@@ -179,14 +306,14 @@ const DashboardHome = () => {
                 expected: 'Attendu',
             };
             return statusLabels[status] || status;
-        } else if (type === 'mail') {
+        } else if (type === 'audience') {
             const statusLabels = {
-                registered: 'Enregistré',
-                assigned: 'Assigné',
-                in_progress: 'En cours',
-                processed: 'Traité',
-                rejected: 'Rejeté',
-                closed: 'Fermé',
+                pending: 'En attente',
+                declined: 'Refusée',
+                confirmed: 'Confirmée',
+                checked_in: 'Reçue',
+                completed: 'Terminée',
+                cancelled: 'Annulée',
             };
             return statusLabels[status] || status;
         } else if (type === 'mission') {
@@ -196,6 +323,14 @@ const DashboardHome = () => {
                 approved: 'Approuvé',
                 rejected: 'Rejeté',
                 closed: 'Fermé',
+            };
+            return statusLabels[status] || status;
+        } else if (type === 'project') {
+            const statusLabels = {
+                active: 'Actif',
+                on_hold: 'En attente',
+                completed: 'Terminé',
+                cancelled: 'Annulé',
             };
             return statusLabels[status] || status;
         }
@@ -214,9 +349,26 @@ const DashboardHome = () => {
         </div>
     );
 
+    const handleRefresh = () => {
+        setLoading(true);
+        setActivitiesLoading(true);
+        fetchStats();
+        fetchRecentActivities();
+    };
+
     return (
         <div className="p-6">
-            <h1 className="text-2xl font-bold text-gray-800 mb-6">Tableau de bord</h1>
+            <div className="flex justify-between items-center mb-6">
+                <h1 className="text-2xl font-bold text-gray-800">Tableau de bord</h1>
+                <button
+                    onClick={handleRefresh}
+                    className="bg-white text-primary px-4 py-2 rounded-lg shadow-sm hover:bg-gray-50 transition-colors flex items-center border border-gray-200"
+                    title="Actualiser les données"
+                >
+                    <i className={`fas fa-sync-alt mr-2 ${loading || activitiesLoading ? 'fa-spin' : ''}`}></i>
+                    Actualiser
+                </button>
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
                 <StatCard
@@ -234,20 +386,45 @@ const DashboardHome = () => {
                     bgColor="bg-green-100"
                 />
                 <StatCard
-                    title="Courriers Entrants (Jour)"
-                    value={stats.mailIncoming}
-                    icon="fa-inbox"
-                    color="text-orange-600"
-                    bgColor="bg-orange-100"
-                />
-                <StatCard
-                    title="Courriers Sortants (Jour)"
-                    value={stats.mailOutgoing}
-                    icon="fa-paper-plane"
+                    title="Total Audiences"
+                    value={stats.totalAudiences}
+                    icon="fa-handshake"
                     color="text-purple-600"
                     bgColor="bg-purple-100"
                 />
+                <StatCard
+                    title="Audiences Confirmées"
+                    value={stats.audiencesConfirmed}
+                    icon="fa-check-circle"
+                    color="text-green-600"
+                    bgColor="bg-green-100"
+                />
             </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+                <StatCard
+                    title="Audiences En Attente"
+                    value={stats.audiencesPending}
+                    icon="fa-clock"
+                    color="text-yellow-600"
+                    bgColor="bg-yellow-100"
+                />
+                <StatCard
+                    title="Audiences Reçues"
+                    value={stats.audiencesCheckedIn}
+                    icon="fa-user-check"
+                    color="text-blue-600"
+                    bgColor="bg-blue-100"
+                />
+                <StatCard
+                    title="Audiences Refusées"
+                    value={stats.audiencesDeclined}
+                    icon="fa-times-circle"
+                    color="text-red-600"
+                    bgColor="bg-red-100"
+                />
+            </div>
+
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {/* Activité Récente */}
@@ -283,39 +460,43 @@ const DashboardHome = () => {
                                     if (color === 'text-blue-600') return 'bg-blue-100';
                                     if (color === 'text-purple-600') return 'bg-purple-100';
                                     if (color === 'text-teal-600') return 'bg-teal-100';
+                                    if (color === 'text-indigo-600') return 'bg-indigo-100';
                                     return 'bg-gray-100';
                                 };
                                 return (
-                                <div
-                                    key={`${activity.type}-${activity.id}`}
-                                    className="flex items-start p-3 rounded-lg hover:bg-gray-50 transition-colors border-l-4 border-primary"
-                                >
-                                    <div className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${getBgColor(activity.color)} mr-3`}>
-                                        <i className={`fas ${activity.icon} ${activity.color} text-sm`}></i>
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                        <p className="text-sm font-semibold text-gray-800 truncate">
-                                            {activity.title}
-                                        </p>
-                                        <p className="text-xs text-gray-500 truncate">
-                                            {activity.description}
-                                        </p>
-                                        <div className="flex items-center mt-1">
-                                            <span className={`text-xs px-2 py-0.5 rounded-full ${
-                                                activity.status === 'present' || activity.status === 'processed' || activity.status === 'approved'
+                                    <div
+                                        key={`${activity.type}-${activity.id}`}
+                                        className="flex items-start p-3 rounded-lg hover:bg-gray-50 transition-colors border-l-4 border-primary"
+                                    >
+                                        <div className={`flex-shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${getBgColor(activity.color)} mr-3`}>
+                                            <i className={`fas ${activity.icon} ${activity.color} text-sm`}></i>
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                            <p className="text-sm font-semibold text-gray-800 truncate">
+                                                {activity.title}
+                                            </p>
+                                            <p className="text-xs text-gray-500 truncate">
+                                                {activity.description}
+                                            </p>
+                                            <div className="flex items-center mt-1">
+                                                <span className={`text-xs px-2 py-0.5 rounded-full ${activity.status === 'present' || activity.status === 'processed' || activity.status === 'approved' || activity.status === 'completed' || activity.status === 'confirmed' || activity.status === 'checked_in'
                                                     ? 'bg-green-100 text-green-700'
-                                                    : activity.status === 'departed' || activity.status === 'rejected'
-                                                    ? 'bg-red-100 text-red-700'
-                                                    : 'bg-blue-100 text-blue-700'
-                                            }`}>
-                                                {getStatusLabel(activity.status, activity.type)}
-                                            </span>
-                                            <span className="text-xs text-gray-400 ml-2">
-                                                {formatTimeAgo(activity.date)}
-                                            </span>
+                                                    : activity.status === 'departed' || activity.status === 'rejected' || activity.status === 'cancelled' || activity.status === 'declined'
+                                                        ? 'bg-red-100 text-red-700'
+                                                        : activity.status === 'active'
+                                                            ? 'bg-blue-100 text-blue-700'
+                                                            : activity.status === 'on_hold' || activity.status === 'pending'
+                                                                ? 'bg-yellow-100 text-yellow-700'
+                                                                : 'bg-gray-100 text-gray-700'
+                                                    }`}>
+                                                    {getStatusLabel(activity.status, activity.type)}
+                                                </span>
+                                                <span className="text-xs text-gray-400 ml-2">
+                                                    {formatTimeAgo(activity.date)}
+                                                </span>
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
                                 );
                             })}
                         </div>
@@ -349,43 +530,39 @@ const DashboardHome = () => {
                             </div>
                         </div>
 
-                        {/* Graphique des courriers */}
+                        {/* Graphique des audiences */}
                         <div>
                             <div className="flex justify-between items-center mb-2">
-                                <span className="text-sm font-medium text-gray-700">Courriers</span>
-                                <span className="text-sm font-bold text-gray-800">
-                                    {stats.mailIncoming + stats.mailOutgoing}
-                                </span>
+                                <span className="text-sm font-medium text-gray-700">Audiences</span>
+                                <span className="text-sm font-bold text-gray-800">{stats.totalAudiences}</span>
                             </div>
                             <div className="w-full bg-gray-200 rounded-full h-3">
                                 <div
-                                    className="bg-gradient-to-r from-orange-500 to-purple-500 h-3 rounded-full transition-all"
+                                    className="bg-purple-600 h-3 rounded-full transition-all"
                                     style={{
-                                        width: `${(stats.mailIncoming + stats.mailOutgoing) > 0 ? Math.min(((stats.mailIncoming + stats.mailOutgoing) / 20) * 100, 100) : 0}%`,
+                                        width: `${stats.totalAudiences > 0 ? Math.min((stats.audiencesConfirmed / stats.totalAudiences) * 100, 100) : 0}%`,
                                     }}
                                 ></div>
                             </div>
                             <div className="flex justify-between mt-1">
-                                <span className="text-xs text-gray-500">
-                                    Entrants: {stats.mailIncoming}
-                                </span>
-                                <span className="text-xs text-gray-500">
-                                    Sortants: {stats.mailOutgoing}
-                                </span>
+                                <span className="text-xs text-gray-500">Total</span>
+                                <span className="text-xs text-gray-500">Confirmées: {stats.audiencesConfirmed}</span>
                             </div>
                         </div>
 
                         {/* Statistiques rapides */}
-                        <div className="grid grid-cols-2 gap-4 pt-4 border-t border-gray-200">
+                        <div className="grid grid-cols-3 gap-4 pt-4 border-t border-gray-200">
                             <div className="text-center">
                                 <div className="text-2xl font-bold text-blue-600">{stats.visitorsPresent}</div>
                                 <div className="text-xs text-gray-500 mt-1">Visiteurs Présents</div>
                             </div>
                             <div className="text-center">
-                                <div className="text-2xl font-bold text-green-600">
-                                    {stats.mailIncoming + stats.mailOutgoing}
-                                </div>
-                                <div className="text-xs text-gray-500 mt-1">Total Courriers</div>
+                                <div className="text-2xl font-bold text-purple-600">{stats.audiencesConfirmed}</div>
+                                <div className="text-xs text-gray-500 mt-1">Audiences Confirmées</div>
+                            </div>
+                            <div className="text-center">
+                                <div className="text-2xl font-bold text-blue-600">{stats.audiencesCheckedIn}</div>
+                                <div className="text-xs text-gray-500 mt-1">Audiences Reçues</div>
                             </div>
                         </div>
 

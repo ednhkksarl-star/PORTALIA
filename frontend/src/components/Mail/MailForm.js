@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../services/supabase';
+import ErrorModal from '../Common/ErrorModal';
 
 const MailForm = ({ type, onClose }) => {
     const [formData, setFormData] = useState({
@@ -81,11 +82,14 @@ const MailForm = ({ type, onClose }) => {
                 </button>
             </div>
 
-            {error && (
-                <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-                    {error}
-                </div>
-            )}
+            <ErrorModal
+                isOpen={!!error}
+                title="Erreur d'enregistrement"
+                message={error}
+                type="error"
+                onClose={() => setError('')}
+                buttonText="Fermer"
+            />
 
             <form onSubmit={handleSubmit}>
                 <div className="mb-4">
